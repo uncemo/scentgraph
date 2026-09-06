@@ -46,3 +46,4 @@ class ProfileCounts(BaseModel):
 class PublicProfile(ProfileOut):
     counts: ProfileCounts
     top: list[UserPerfumeOut]
+    is_following: bool = False

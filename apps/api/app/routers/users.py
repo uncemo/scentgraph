@@ -24,7 +24,11 @@ async def _count(db: AsyncSession, stmt) -> int:
 
 
 @router.get("/{username}", response_model=PublicProfile)
-async def get_user(username: str, db: AsyncSession = Depends(get_db)):
+async def get_user(
+    username: str,
+    me: UUID = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
     profile = await _profile_by_username(db, username)
 
     counts = ProfileCounts(
@@ -59,6 +63,7 @@ async def get_user(username: str, db: AsyncSession = Depends(get_db)):
         **ProfileOut.model_validate(profile).model_dump(),
         counts=counts,
         top=[UserPerfumeOut.model_validate(row) for row in top],
+        is_following=await db.get(Follow, (me, profile.id)) is not None,
     )
 
 
