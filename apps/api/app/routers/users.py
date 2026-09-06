@@ -1,0 +1,132 @@
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.auth import get_current_user
+from app.db import get_db
+from app.models import Follow, Profile, UserPerfume
+from app.schemas.users import ProfileCounts, ProfileOut, PublicProfile, UserPerfumeOut
+
+router = APIRouter(prefix="/users", tags=["users"])
+
+
+async def _profile_by_username(db: AsyncSession, username: str) -> Profile:
+    profile = await db.scalar(select(Profile).where(Profile.username == username))
+    if profile is None:
+        raise HTTPException(404, "User not found")
+    return profile
+
+
+async def _count(db: AsyncSession, stmt) -> int:
+    return await db.scalar(select(func.count()).select_from(stmt.subquery()))
+
+
+@router.get("/{username}", response_model=PublicProfile)
+async def get_user(username: str, db: AsyncSession = Depends(get_db)):
+    profile = await _profile_by_username(db, username)
+
+    counts = ProfileCounts(
+        tried=await _count(
+            db,
+            select(UserPerfume.id).where(
+                UserPerfume.user_id == profile.id, UserPerfume.status == "tried"
+            ),
+        ),
+        want=await _count(
+            db,
+            select(UserPerfume.id).where(
+                UserPerfume.user_id == profile.id, UserPerfume.status == "want"
+            ),
+        ),
+        followers=await _count(
+            db, select(Follow.follower_id).where(Follow.following_id == profile.id)
+        ),
+        following=await _count(
+            db, select(Follow.following_id).where(Follow.follower_id == profile.id)
+        ),
+    )
+    top = (
+        await db.scalars(
+            select(UserPerfume)
+            .where(UserPerfume.user_id == profile.id, UserPerfume.status == "tried")
+            .order_by(UserPerfume.rank_position)
+            .limit(10)
+        )
+    ).all()
+    return PublicProfile(
+        **ProfileOut.model_validate(profile).model_dump(),
+        counts=counts,
+        top=[UserPerfumeOut.model_validate(row) for row in top],
+    )
+
+
+@router.get("/{username}/perfumes", response_model=list[UserPerfumeOut])
+async def user_perfumes(
+    username: str,
+    status: str = Query("tried", pattern="^(tried|want)$"),
+    db: AsyncSession = Depends(get_db),
+):
+    profile = await _profile_by_username(db, username)
+    stmt = select(UserPerfume).where(
+        UserPerfume.user_id == profile.id, UserPerfume.status == status
+    )
+    if status == "tried":
+        stmt = stmt.order_by(UserPerfume.rank_position)
+    else:
+        stmt = stmt.order_by(UserPerfume.created_at.desc())
+    return (await db.scalars(stmt)).all()
+
+
+@router.post("/{user_id}/follow", status_code=204)
+async def follow_user(
+    user_id: UUID,
+    me: UUID = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if user_id == me:
+        raise HTTPException(400, "You cannot follow yourself")
+    if await db.get(Profile, user_id) is None:
+        raise HTTPException(404, "User not found")
+    if await db.get(Follow, (me, user_id)) is not None:
+        raise HTTPException(409, "Already following")
+    db.add(Follow(follower_id=me, following_id=user_id))
+    await db.commit()
+
+
+@router.delete("/{user_id}/follow", status_code=204)
+async def unfollow_user(
+    user_id: UUID,
+    me: UUID = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    follow = await db.get(Follow, (me, user_id))
+    if follow is None:
+        raise HTTPException(404, "Not following")
+    await db.delete(follow)
+    await db.commit()
+
+
+@router.get("/{username}/followers", response_model=list[ProfileOut])
+async def followers(username: str, db: AsyncSession = Depends(get_db)):
+    profile = await _profile_by_username(db, username)
+    return (
+        await db.scalars(
+            select(Profile)
+            .join(Follow, Follow.follower_id == Profile.id)
+            .where(Follow.following_id == profile.id)
+        )
+    ).all()
+
+
+@router.get("/{username}/following", response_model=list[ProfileOut])
+async def following(username: str, db: AsyncSession = Depends(get_db)):
+    profile = await _profile_by_username(db, username)
+    return (
+        await db.scalars(
+            select(Profile)
+            .join(Follow, Follow.following_id == Profile.id)
+            .where(Follow.follower_id == profile.id)
+        )
+    ).all()
