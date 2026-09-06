@@ -27,7 +27,23 @@ docs/
 
 ## Running locally
 
-Instructions will be filled in as each part is built:
+**Database (one-time):** in the Supabase dashboard SQL editor, run `supabase/migrations/0001_init.sql`, then `supabase/seed.sql`.
 
-- **API** (`apps/api`): _coming in Phase B_
-- **Mobile** (`apps/mobile`): _coming in Phase C_
+**API** (`apps/api`):
+
+```bash
+cd apps/api
+python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
+cp .env.example .env    # fill in DATABASE_URL and SUPABASE_JWT_SECRET
+.venv/bin/uvicorn app.main:app --reload    # http://127.0.0.1:8000, docs at /docs
+.venv/bin/pytest        # run tests
+```
+
+**Mobile** (`apps/mobile`):
+
+```bash
+cd apps/mobile
+npm install
+cp .env.example .env    # fill in Supabase URL + anon key
+npx expo start          # press i for iOS simulator, or scan the QR with Expo Go
+```
