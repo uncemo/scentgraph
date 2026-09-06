@@ -1,0 +1,26 @@
+# --- Secrets (never commit) ---
+.env
+.env.*
+!.env.example
+
+# --- Node / Expo (apps/mobile) ---
+node_modules/
+.expo/
+dist/
+web-build/
+*.tsbuildinfo
+
+# --- Python (apps/api) ---
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# --- macOS ---
+.DS_Store
+
+# --- Editors ---
+.idea/
+.vscode/
