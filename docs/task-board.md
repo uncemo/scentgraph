@@ -27,7 +27,7 @@
 - [x] 20. My Perfumes tab
 - [x] 21. Profile + `user/[username]` + follow
 - [x] 22. Feed tab
-- [ ] 23. Polish pass: empty states, loading skeletons, error toasts
+- [x] 23. Polish pass: empty states, loading skeletons, error toasts
 
 ## Phase D — Ship prep
 - [ ] 24. Environment config for dev/prod, EAS build setup
