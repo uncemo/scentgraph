@@ -2,6 +2,7 @@
 import { ReactNode } from 'react';
 import { FlatList, Image, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts } from '@/constants/theme';
 import { PerfumeRow } from '@/components/PerfumeRow';
 import { EmptyView } from '@/components/StateViews';
@@ -16,16 +17,29 @@ function Stat({ value, label }: { value: number; label: string }) {
   );
 }
 
-export function ProfileView({ profile, actions }: { profile: PublicProfile; actions?: ReactNode }) {
+interface ProfileViewProps {
+  profile: PublicProfile;
+  actions?: ReactNode;
+  /** Rendered above the avatar, inside the safe area (e.g. a back link). */
+  topLeft?: ReactNode;
+  refreshing?: boolean;
+  onRefresh?: () => void;
+}
+
+export function ProfileView({ profile, actions, topLeft, refreshing = false, onRefresh }: ProfileViewProps) {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   return (
     <FlatList
       style={styles.screen}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + 16 }]}
+      refreshing={refreshing}
+      onRefresh={onRefresh}
       data={profile.top_perfumes}
       keyExtractor={(item) => item.id}
       ListHeaderComponent={
         <View>
+          {topLeft ? <View style={styles.topLeft}>{topLeft}</View> : null}
           <View style={styles.head}>
             {profile.avatar_url ? (
               <Image source={{ uri: profile.avatar_url }} style={styles.avatar} />
@@ -59,7 +73,7 @@ export function ProfileView({ profile, actions }: { profile: PublicProfile; acti
           onPress={() => router.push(`/perfume/${item.perfume.id}`)}
         />
       )}
-      ListEmptyComponent={<EmptyView title="No rankings yet" />}
+      ListEmptyComponent={<EmptyView title="No rankings yet" hint="Perfumes marked Tried show up here, best first." />}
     />
   );
 }
@@ -71,6 +85,10 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingBottom: 40,
+  },
+  topLeft: {
+    paddingHorizontal: 24,
+    marginBottom: 16,
   },
   head: {
     alignItems: 'center',

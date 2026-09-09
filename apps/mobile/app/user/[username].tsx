@@ -5,23 +5,31 @@ import { followUser, getUser, unfollowUser } from '@/lib/api';
 import { colors, fonts } from '@/constants/theme';
 import { ProfileView } from '@/components/ProfileView';
 import { ErrorView, LoadingView } from '@/components/StateViews';
+import { useToast } from '@/components/Toast';
 
 export default function UserProfile() {
   const { username } = useLocalSearchParams<{ username: string }>();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const toast = useToast();
 
-  const { data, isPending, isError, error, refetch } = useQuery({
+  const { data, isPending, isError, error, refetch, isRefetching } = useQuery({
     queryKey: ['user', username],
     queryFn: () => getUser(username),
   });
 
   const followMutation = useMutation({
     mutationFn: (follow: boolean) => (follow ? followUser(data!.id) : unfollowUser(data!.id)),
-    onSuccess: () => {
+    onSuccess: (_, follow) => {
       queryClient.invalidateQueries({ queryKey: ['user', username] });
       queryClient.invalidateQueries({ queryKey: ['feed'] });
+      queryClient.invalidateQueries({ queryKey: ['me'] });
+      toast.show(follow ? `Following @${username}` : `Unfollowed @${username}`);
     },
+    onError: (e, follow) =>
+      toast.error(`Could not ${follow ? 'follow' : 'unfollow'}: ${e.message}`, {
+        action: { label: 'Retry', onPress: () => followMutation.mutate(follow) },
+      }),
   });
 
   if (isPending) return <LoadingView />;
@@ -31,11 +39,15 @@ export default function UserProfile() {
 
   return (
     <View style={styles.screen}>
-      <Pressable onPress={() => router.back()} hitSlop={12} style={styles.backWrap}>
-        <Text style={styles.back}>← Back</Text>
-      </Pressable>
       <ProfileView
         profile={data}
+        refreshing={isRefetching}
+        onRefresh={refetch}
+        topLeft={
+          <Pressable onPress={() => router.back()} hitSlop={12}>
+            <Text style={styles.back}>← Back</Text>
+          </Pressable>
+        }
         actions={
           <Pressable
             style={[styles.followBtn, following && styles.followingBtn]}
@@ -56,11 +68,6 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.paper,
-    paddingTop: 70,
-  },
-  backWrap: {
-    paddingHorizontal: 24,
-    marginBottom: 16,
   },
   back: {
     color: colors.amber,

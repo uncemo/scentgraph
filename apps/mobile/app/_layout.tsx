@@ -12,6 +12,7 @@ import {
 } from '@expo-google-fonts/fraunces';
 import { colors } from '@/constants/theme';
 import { SessionProvider, useSession } from '@/lib/session';
+import { ToastProvider } from '@/components/Toast';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -73,8 +74,10 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <SessionProvider>
-        <StatusBar style="dark" />
-        <AuthGate fontsLoaded={fontsLoaded} />
+        <ToastProvider>
+          <StatusBar style="dark" />
+          <AuthGate fontsLoaded={fontsLoaded} />
+        </ToastProvider>
       </SessionProvider>
     </QueryClientProvider>
   );

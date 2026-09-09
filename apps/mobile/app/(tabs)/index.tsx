@@ -2,12 +2,12 @@
 import { useEffect, useState } from 'react';
 import { FlatList, StyleSheet, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { searchPerfumes } from '@/lib/api';
 import { colors } from '@/constants/theme';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { PerfumeRow } from '@/components/PerfumeRow';
-import { EmptyView, ErrorView, LoadingView } from '@/components/StateViews';
+import { EmptyView, ErrorView, ListSkeleton } from '@/components/StateViews';
 
 function useDebounced(value: string, delayMs: number) {
   const [debounced, setDebounced] = useState(value);
@@ -23,9 +23,11 @@ export default function SearchScreen() {
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebounced(query, 250);
 
-  const { data, isPending, isError, error, refetch } = useQuery({
+  const { data, isPending, isError, error, refetch, isRefetching, isPlaceholderData } = useQuery({
     queryKey: ['perfumes', debouncedQuery],
     queryFn: () => searchPerfumes({ q: debouncedQuery || undefined }),
+    // Keep the previous results on screen while the next query loads, so typing doesn't flash a spinner.
+    placeholderData: keepPreviousData,
   });
 
   return (
@@ -40,16 +42,17 @@ export default function SearchScreen() {
           onChangeText={setQuery}
           autoCorrect={false}
           returnKeyType="search"
+          clearButtonMode="while-editing"
         />
       </View>
       {isPending ? (
-        <LoadingView />
+        <ListSkeleton />
       ) : isError ? (
         <ErrorView message={error.message} onRetry={refetch} />
       ) : data.length === 0 ? (
         <EmptyView
           title={debouncedQuery ? `Nothing for “${debouncedQuery}”` : 'No perfumes yet'}
-          hint="Try another name or house."
+          hint={debouncedQuery ? 'Try another name or house.' : 'The catalogue is empty. Pull to refresh.'}
         />
       ) : (
         <FlatList
@@ -59,6 +62,11 @@ export default function SearchScreen() {
             <PerfumeRow perfume={item} onPress={() => router.push(`/perfume/${item.id}`)} />
           )}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          refreshing={isRefetching && !isPlaceholderData}
+          onRefresh={refetch}
+          style={isPlaceholderData && styles.stale}
+          contentContainerStyle={styles.list}
         />
       )}
     </View>
@@ -83,5 +91,11 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     fontSize: 16,
     color: colors.ink,
+  },
+  list: {
+    paddingBottom: 24,
+  },
+  stale: {
+    opacity: 0.6,
   },
 });

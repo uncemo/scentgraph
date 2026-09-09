@@ -7,9 +7,11 @@ import { colors, fonts } from '@/constants/theme';
 import { ProfileView } from '@/components/ProfileView';
 import { ErrorView, LoadingView } from '@/components/StateViews';
 import { Field, FormError, PrimaryButton } from '@/components/AuthForm';
+import { useToast } from '@/components/Toast';
 
 export default function ProfileTab() {
   const queryClient = useQueryClient();
+  const toast = useToast();
   const [editing, setEditing] = useState(false);
   const [displayName, setDisplayName] = useState('');
   const [bio, setBio] = useState('');
@@ -29,8 +31,14 @@ export default function ProfileTab() {
       queryClient.invalidateQueries({ queryKey: ['me'] });
       queryClient.invalidateQueries({ queryKey: ['user', username] });
       setEditing(false);
+      toast.success('Profile updated');
     },
   });
+
+  async function signOut() {
+    const { error } = await supabase.auth.signOut();
+    if (error) toast.error(`Could not sign out: ${error.message}`);
+  }
 
   if (me.isPending || full.isPending) return <LoadingView />;
   if (me.isError) return <ErrorView message={me.error.message} onRetry={me.refetch} />;
@@ -46,12 +54,17 @@ export default function ProfileTab() {
     <View style={styles.screen}>
       <ProfileView
         profile={full.data}
+        refreshing={full.isRefetching}
+        onRefresh={() => {
+          me.refetch();
+          full.refetch();
+        }}
         actions={
           <View style={styles.actionRow}>
             <Pressable style={styles.editBtn} onPress={openEdit}>
               <Text style={styles.editBtnText}>Edit profile</Text>
             </Pressable>
-            <Pressable style={styles.signOutBtn} onPress={() => supabase.auth.signOut()}>
+            <Pressable style={styles.signOutBtn} onPress={signOut}>
               <Text style={styles.signOutText}>Sign out</Text>
             </Pressable>
           </View>
@@ -89,7 +102,6 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.paper,
-    paddingTop: 70,
   },
   actionRow: {
     flexDirection: 'row',

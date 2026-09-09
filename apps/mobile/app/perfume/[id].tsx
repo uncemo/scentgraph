@@ -1,4 +1,5 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { addMyPerfume, getPerfume, ApiError } from '@/lib/api';
@@ -7,6 +8,7 @@ import { Bottle } from '@/components/Bottle';
 import { Meniscus } from '@/components/Meniscus';
 import { NotePill } from '@/components/NotePill';
 import { ErrorView, LoadingView } from '@/components/StateViews';
+import { useToast } from '@/components/Toast';
 import type { Note } from '@/types/api';
 
 function NoteGroup({ title, notes }: { title: string; notes: Note[] }) {
@@ -27,8 +29,10 @@ export default function PerfumeDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const toast = useToast();
+  const insets = useSafeAreaInsets();
 
-  const { data, isPending, isError, error, refetch } = useQuery({
+  const { data, isPending, isError, error, refetch, isRefetching } = useQuery({
     queryKey: ['perfume', id],
     queryFn: () => getPerfume(id),
   });
@@ -38,6 +42,13 @@ export default function PerfumeDetail() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['myPerfumes'] });
       queryClient.invalidateQueries({ queryKey: ['feed'] });
+      queryClient.invalidateQueries({ queryKey: ['me'] });
+      toast.success('Added to your want list');
+    },
+    onError: (e) => {
+      // 409 = already tried or wanted; that's not a failure worth a red toast.
+      if (e instanceof ApiError && e.status === 409) return;
+      toast.error(`Could not add: ${e.message}`, { action: { label: 'Retry', onPress: () => wantMutation.mutate() } });
     },
   });
 
@@ -48,13 +59,15 @@ export default function PerfumeDetail() {
     .filter(Boolean)
     .join(' · ');
 
-  const wantError =
-    wantMutation.error instanceof ApiError && wantMutation.error.status === 409
-      ? 'Already in your list.'
-      : wantMutation.error?.message;
+  const alreadyListed = wantMutation.error instanceof ApiError && wantMutation.error.status === 409;
+  const wantDone = wantMutation.isSuccess || alreadyListed;
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + 16 }]}
+      refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={colors.amber} />}
+    >
       <Pressable onPress={() => router.back()} hitSlop={12}>
         <Text style={styles.back}>← Back</Text>
       </Pressable>
@@ -78,15 +91,14 @@ export default function PerfumeDetail() {
         </Pressable>
         <Pressable
           style={({ pressed }) => [styles.secondaryBtn, (pressed || wantMutation.isPending) && styles.dim]}
-          disabled={wantMutation.isPending || wantMutation.isSuccess}
+          disabled={wantMutation.isPending || wantDone}
           onPress={() => wantMutation.mutate()}
         >
           <Text style={styles.secondaryBtnText}>
-            {wantMutation.isSuccess ? 'On your want list ✓' : 'Want to try'}
+            {wantMutation.isPending ? 'Adding…' : alreadyListed ? 'Already in your list ✓' : wantMutation.isSuccess ? 'On your want list ✓' : 'Want to try'}
           </Text>
         </Pressable>
       </View>
-      {wantMutation.isError ? <Text style={styles.error}>{wantError}</Text> : null}
 
       <NoteGroup title="Top notes" notes={data.notes.top} />
       <NoteGroup title="Heart notes" notes={data.notes.heart} />
@@ -101,7 +113,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.paper,
   },
   content: {
-    paddingTop: 70,
     paddingHorizontal: 24,
     paddingBottom: 48,
   },
@@ -161,12 +172,6 @@ const styles = StyleSheet.create({
   },
   dim: {
     opacity: 0.6,
-  },
-  error: {
-    marginTop: 12,
-    color: colors.danger,
-    fontSize: 14,
-    textAlign: 'center',
   },
   noteGroup: {
     marginTop: 32,

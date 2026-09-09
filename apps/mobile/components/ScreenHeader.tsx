@@ -1,5 +1,6 @@
 import { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts } from '@/constants/theme';
 
 interface ScreenHeaderProps {
@@ -9,8 +10,9 @@ interface ScreenHeaderProps {
 }
 
 export function ScreenHeader({ title, subtitle, right }: ScreenHeaderProps) {
+  const insets = useSafeAreaInsets();
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingTop: insets.top + 16 }]}>
       <View style={styles.textBlock}>
         <Text style={styles.title}>{title}</Text>
         {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
@@ -22,7 +24,6 @@ export function ScreenHeader({ title, subtitle, right }: ScreenHeaderProps) {
 
 const styles = StyleSheet.create({
   container: {
-    paddingTop: 70,
     paddingHorizontal: 20,
     paddingBottom: 16,
     flexDirection: 'row',
