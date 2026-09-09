@@ -48,9 +48,39 @@ cp .env.example .env    # fill in Supabase URL + anon (or publishable) key
 npx expo start          # press i for iOS simulator, or scan the QR with Expo Go
 ```
 
-**Status and next steps.** See [`docs/task-board.md`](docs/task-board.md) for what's done and
-[`docs/session-log.md`](docs/session-log.md) for per-session notes, including environment gotchas
-and the exact steps for the next session.
+## Last session (2026-09-09)
+
+Two Claude Code sessions ran in parallel: session 1 on the API and database, session 2 on the
+mobile app. Details and environment gotchas are in [`docs/session-log.md`](docs/session-log.md).
+
+**Session 1 — database, API, end-to-end (task 4)**
+- Migration and seed applied to the Supabase project: 10 houses, 59 notes, 50 perfumes.
+- API run against Postgres with real Supabase logins. Search, detail, want, tried + pairwise
+  ranking, review, follow, feed all passed. Ranking order matched the answers given.
+- Fixed auth: the project issues ES256 tokens, so the API now verifies against the project
+  JWKS with an HS256 fallback. The JWT secret env var is no longer required.
+- Two throwaway test accounts created directly in `auth.users` (see session log).
+
+**Session 2 — mobile polish pass (task 23, PR #1)**
+- Toast provider with error/success variants and inline retry, used across follow, want,
+  remove, re-rank and sign-out failures.
+- Skeleton loaders that mirror the perfume rows and feed cards instead of spinners.
+- Pull-to-refresh on Search, My Perfumes, Feed, Profile, user profile and detail.
+- Search keeps previous results while typing; feed shows a footer spinner while paging.
+- Rank modal retries the same pair on network failure; already-ranked stays non-retryable.
+- Safe-area insets for headers; unused Expo template assets removed.
+
+## To do
+
+Full list in [`docs/task-board.md`](docs/task-board.md). Immediate next steps, in order:
+
+1. Install Xcode and open it once so the iOS Simulator is available.
+2. Run the API and the app in the simulator and walk every screen with a test account.
+   Log any Postgres-only or polish regressions.
+3. Decide on email confirmation for dev (currently on, and the built-in mailer is
+   rate-limited) so the app's own sign-up flow can be tested.
+4. Task 24: dev/prod environment config and EAS build setup, then TestFlight.
+5. Catalogue growth per the plan below (affiliate feeds → LLM-filled notes → user additions).
 
 **JWT verification.** The API accepts both token formats Supabase issues. Projects on the newer
 JWT signing keys issue ES256 tokens, which are verified against the project's public JWKS at
