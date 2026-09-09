@@ -15,7 +15,7 @@ type Phase =
   | { kind: 'starting' }
   | { kind: 'comparing'; sessionId: string; pair: Comparison }
   | { kind: 'done'; rankPosition: number; score: number }
-  | { kind: 'error'; message: string };
+  | { kind: 'error'; message: string; retry?: () => void };
 
 function ChoiceCard({ perfume, onPress, disabled }: { perfume: Perfume; onPress: () => void; disabled: boolean }) {
   return (
@@ -55,31 +55,42 @@ export default function RankModal() {
     }
   }
 
-  useEffect(() => {
-    if (started.current || !perfumeId) return;
-    started.current = true;
+  function start() {
+    if (!perfumeId) return;
+    setPhase({ kind: 'starting' });
     addMyPerfume({ perfume_id: perfumeId, status: 'tried' })
       .then((res) => applyStep(res as RankStep))
       .catch((e: unknown) => {
-        const message =
-          e instanceof ApiError && e.status === 409
-            ? 'Already ranked — remove it from My Perfumes first to re-rank.'
-            : e instanceof Error
-              ? e.message
-              : 'Could not start ranking.';
-        setPhase({ kind: 'error', message });
+        // 409 = already on the list; retrying won't help, so no retry button.
+        if (e instanceof ApiError && e.status === 409) {
+          setPhase({ kind: 'error', message: 'Already ranked — remove it from My Perfumes first to re-rank.' });
+          return;
+        }
+        setPhase({ kind: 'error', message: e instanceof Error ? e.message : 'Could not start ranking.', retry: start });
       });
+  }
+
+  useEffect(() => {
+    if (started.current || !perfumeId) return;
+    started.current = true;
+    start();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [perfumeId]);
 
   async function choose(winnerId: string) {
     if (phase.kind !== 'comparing' || answering) return;
+    const current = phase;
     setAnswering(true);
     try {
-      const step = await answerRank(phase.sessionId, winnerId);
-      applyStep(step, phase.sessionId);
+      const step = await answerRank(current.sessionId, winnerId);
+      applyStep(step, current.sessionId);
     } catch (e) {
-      setPhase({ kind: 'error', message: e instanceof Error ? e.message : 'Something went wrong.' });
+      // The comparison wasn't recorded; retry puts the same pair back on screen.
+      setPhase({
+        kind: 'error',
+        message: e instanceof Error ? e.message : 'Something went wrong.',
+        retry: () => setPhase(current),
+      });
     } finally {
       setAnswering(false);
     }
@@ -116,8 +127,13 @@ export default function RankModal() {
         <View style={styles.body}>
           <Text style={styles.question}>Couldn't rank</Text>
           <Text style={styles.errorText}>{phase.message}</Text>
-          <Pressable style={styles.doneBtn} onPress={() => router.back()}>
-            <Text style={styles.doneBtnText}>Close</Text>
+          {phase.retry ? (
+            <Pressable style={styles.doneBtn} onPress={phase.retry}>
+              <Text style={styles.doneBtnText}>Try again</Text>
+            </Pressable>
+          ) : null}
+          <Pressable style={phase.retry ? styles.closeLink : styles.doneBtn} onPress={() => router.back()}>
+            <Text style={phase.retry ? styles.closeLinkText : styles.doneBtnText}>Close</Text>
           </Pressable>
         </View>
       )}
@@ -214,5 +230,13 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: colors.muted,
     textAlign: 'center',
+  },
+  closeLink: {
+    marginTop: 18,
+    padding: 8,
+  },
+  closeLinkText: {
+    fontSize: 15,
+    color: colors.muted,
   },
 });

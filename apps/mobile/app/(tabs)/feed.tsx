@@ -5,7 +5,7 @@ import { getFeed } from '@/lib/api';
 import { colors, fonts } from '@/constants/theme';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Bottle } from '@/components/Bottle';
-import { EmptyView, ErrorView, LoadingView } from '@/components/StateViews';
+import { EmptyView, ErrorView, FeedSkeleton, ListFooterLoading } from '@/components/StateViews';
 import type { FeedEvent } from '@/types/api';
 
 function eventLine(event: FeedEvent): string {
@@ -72,7 +72,7 @@ export default function Feed() {
     <View style={styles.screen}>
       <ScreenHeader title="Feed" subtitle="What your people are ranking" />
       {isPending ? (
-        <LoadingView />
+        <FeedSkeleton />
       ) : isError ? (
         <ErrorView message={error.message} onRetry={refetch} />
       ) : events.length === 0 ? (
@@ -89,6 +89,7 @@ export default function Feed() {
             if (hasNextPage && !isFetchingNextPage) fetchNextPage();
           }}
           onEndReachedThreshold={0.4}
+          ListFooterComponent={<ListFooterLoading visible={isFetchingNextPage} />}
         />
       )}
     </View>
