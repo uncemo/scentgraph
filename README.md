@@ -34,7 +34,7 @@ docs/
 ```bash
 cd apps/api
 python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
-cp .env.example .env    # fill in DATABASE_URL and SUPABASE_JWT_SECRET
+cp .env.example .env    # fill in DATABASE_URL and SUPABASE_URL (see note on JWT verification below)
 .venv/bin/uvicorn app.main:app --reload    # http://127.0.0.1:8000, docs at /docs
 .venv/bin/pytest        # run tests
 ```
@@ -44,6 +44,15 @@ cp .env.example .env    # fill in DATABASE_URL and SUPABASE_JWT_SECRET
 ```bash
 cd apps/mobile
 npm install
-cp .env.example .env    # fill in Supabase URL + anon key
+cp .env.example .env    # fill in Supabase URL + anon (or publishable) key
 npx expo start          # press i for iOS simulator, or scan the QR with Expo Go
 ```
+
+**JWT verification.** The API accepts both token formats Supabase issues. Projects on the newer
+JWT signing keys issue ES256 tokens, which are verified against the project's public JWKS at
+`SUPABASE_URL/auth/v1/.well-known/jwks.json` — no secret needed. Projects still on the legacy
+shared secret issue HS256 tokens, verified with `SUPABASE_JWT_SECRET`.
+
+**Email confirmation in dev.** Supabase's built-in mailer is rate-limited to a few emails per
+hour. For local testing either disable *Confirm email* under Authentication → Providers → Email,
+or confirm test users directly in SQL (`update auth.users set email_confirmed_at = now() where email = ...`).

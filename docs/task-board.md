@@ -4,7 +4,7 @@
 - [x] 1. Monorepo layout + root `.gitignore` + `README.md`
 - [x] 2. `supabase/migrations/0001_init.sql` (all tables, RLS, profile trigger)
 - [x] 3. `supabase/seed.sql`
-- [ ] 4. Apply migration + seed to Supabase
+- [x] 4. Apply migration + seed to Supabase
 
 ## Phase B — API
 - [x] 5. FastAPI skeleton: `main.py`, `config.py`, `db.py`, `/health`
