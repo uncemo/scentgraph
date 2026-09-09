@@ -30,5 +30,9 @@
 - [x] 23. Polish pass: empty states, loading skeletons, error toasts
 
 ## Phase D — Ship prep
-- [ ] 24. Environment config for dev/prod, EAS build setup
+- [x] 24a. API: production guardrails (`ENVIRONMENT`, CORS lockdown), Dockerfile, `railway.json`
+- [ ] 24b. Deploy API to Railway (needs Railway account + session-pooler `DATABASE_URL`)
+- [ ] 24c. Mobile: `eas.json` dev/prod profiles pointing at local vs hosted API
+- [ ] 24d. EAS build → TestFlight (needs Apple Developer + Expo accounts)
+- [ ] 24e. Re-enable email confirmation with a real mail provider (Resend/Postmark) before launch
 - [ ] 25. Keep docs updated (ongoing — README + docs/session-log.md)

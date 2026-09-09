@@ -61,6 +61,36 @@ shared secret issue HS256 tokens, verified with `SUPABASE_JWT_SECRET`.
 hour. For local testing either disable *Confirm email* under Authentication → Providers → Email,
 or confirm test users directly in SQL (`update auth.users set email_confirmed_at = now() where email = ...`).
 
+## Deploying the API (Railway)
+
+`apps/api` ships a `Dockerfile` and `railway.json`, so Railway builds and runs it with no
+extra setup. One-time steps in the Railway dashboard:
+
+1. New project → Deploy from GitHub repo → pick `uncemo/scentgraph`.
+2. In the service settings, set **Root Directory** to `apps/api`. Railway then finds the
+   `railway.json` and builds from the Dockerfile.
+3. Add the variables under **Variables**:
+
+   | Variable | Value |
+   |---|---|
+   | `ENVIRONMENT` | `production` |
+   | `DATABASE_URL` | the Supabase **session pooler** string (see below) |
+   | `SUPABASE_URL` | `https://<ref>.supabase.co` |
+   | `CORS_ORIGINS` | empty, or the web build's origin(s) once one exists |
+
+4. Generate a public domain under **Settings → Networking**. `GET /health` should return
+   `{"status": "ok", "environment": "production"}`.
+
+**Database URL on a host.** Supabase's direct connection host (`db.<ref>.supabase.co`) is
+IPv6-only, and Railway has no IPv6 egress, so it will time out. Use the *session pooler*
+string from Project Settings → Database (port 5432, host `aws-0-<region>.pooler.supabase.com`,
+user `postgres.<ref>`), with the `postgresql+asyncpg://` prefix. Do not use the transaction
+pooler on port 6543; asyncpg's prepared statements break on it.
+
+**Production guardrails.** With `ENVIRONMENT=production` the API refuses to start if
+`CORS_ORIGINS` is `*`, `SUPABASE_URL` is empty, or `DATABASE_URL` still points at the local
+default. CORS only matters for browsers; the native app sends no Origin header.
+
 ## Catalogue data plan (target: 20k+ perfumes)
 
 The seed catalogue is hand-written and tiny. The path to a full catalogue, in order:
