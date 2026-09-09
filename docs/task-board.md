@@ -31,4 +31,4 @@
 
 ## Phase D — Ship prep
 - [ ] 24. Environment config for dev/prod, EAS build setup
-- [ ] 25. Keep docs updated
+- [ ] 25. Keep docs updated (ongoing — README + docs/session-log.md)

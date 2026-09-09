@@ -48,6 +48,10 @@ cp .env.example .env    # fill in Supabase URL + anon (or publishable) key
 npx expo start          # press i for iOS simulator, or scan the QR with Expo Go
 ```
 
+**Status and next steps.** See [`docs/task-board.md`](docs/task-board.md) for what's done and
+[`docs/session-log.md`](docs/session-log.md) for per-session notes, including environment gotchas
+and the exact steps for the next session.
+
 **JWT verification.** The API accepts both token formats Supabase issues. Projects on the newer
 JWT signing keys issue ES256 tokens, which are verified against the project's public JWKS at
 `SUPABASE_URL/auth/v1/.well-known/jwks.json` — no secret needed. Projects still on the legacy
