@@ -56,3 +56,30 @@ shared secret issue HS256 tokens, verified with `SUPABASE_JWT_SECRET`.
 **Email confirmation in dev.** Supabase's built-in mailer is rate-limited to a few emails per
 hour. For local testing either disable *Confirm email* under Authentication → Providers → Email,
 or confirm test users directly in SQL (`update auth.users set email_confirmed_at = now() where email = ...`).
+
+## Catalogue data plan (target: 20k+ perfumes)
+
+The seed catalogue is hand-written and tiny. The path to a full catalogue, in order:
+
+1. **Names, images, affiliate links from retailer feeds.** Online perfume retailers give
+   approved affiliates a full product feed that is licensed for display (the opposite of
+   scraping). FragranceNet (17k+ products, via Rakuten) and FragranceX (15k+, CSV over FTP)
+   are the primary sources; Notino / Perfume.com / Sephora feeds can top up. Feeds are
+   SKU-level, so bottle sizes must be collapsed into one perfume. The union of a few feeds
+   passes 20k distinct perfumes. Affiliate approval takes days and wants a live site or app.
+2. **Notes, year, gender from an LLM.** Feeds rarely carry the note pyramid or launch year.
+   Run each distinct name through Claude (Batch API, Haiku) with a fixed JSON schema and a
+   confidence score; store as `verified = false`.
+3. **Cross-check the head.** Verify the top few hundred houses against brand sites and
+   Wikidata, since that is where users actually rank.
+4. **Users fill the tail.** "Add a perfume" and "suggest an edit" flows with a moderation flag.
+
+Schema additions needed: `source`, `external_id`, `affiliate_url`, `verified` on `perfumes`.
+
+**Sources deliberately not used**
+
+- *Fragrantica / Parfumo scrapes, including the Kaggle dumps of them.* Their terms forbid it and
+  the EU sui generis database right applies to reusers, not just the scraper. This project is
+  hosted in Frankfurt.
+- *Open Beauty Facts.* Open, but ODbL share-alike could force publishing our own database,
+  including the comparison data that is the core asset.
