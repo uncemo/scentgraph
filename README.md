@@ -5,9 +5,10 @@ Tried perfumes are slotted into your personal ranked list through quick pairwise
 ("Which do you prefer — A or B?"). Every comparison is stored — that preference data is the
 long-term asset.
 
-This repo is the fresh start for the project as of **2026-10-09**. The previous working repo
-(`scentgraph_solo`) holds the v1 code described below; this README records where that work
-stands and what still needs doing.
+This repo is the fresh start for the project as of **2026-10-09**. The v1 code was carried
+over from the previous private repo (`scentgraph_solo`); this README records where that work
+stands and what still needs doing. Private details (Supabase project ref, test accounts) live
+in the gitignored `docs/private/notes.md`, and real credentials only in gitignored `.env` files.
 
 ## Stack
 
@@ -113,7 +114,7 @@ The seed catalogue is hand-written and tiny. The path to a full catalogue, in or
 - *Open Beauty Facts.* Open, but ODbL share-alike could force publishing our own database,
   including the comparison data that is the core asset.
 
-## Running locally (once code is in this repo)
+## Running locally
 
 **API** (`apps/api`):
 
