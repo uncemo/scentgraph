@@ -3,6 +3,18 @@
 Short notes per working session. Newest first. Anything a future session needs to know that
 the code and git history don't already say.
 
+## 2026-10-09 — Repo move
+
+**Done**
+- New public repo `uncemo/scentgraph` created at `~/scentgraph`; the old private repo renamed to
+  `scentgraph_solo` on GitHub and its local folder deleted after verifying everything was pushed.
+- All v1 code carried over. Supabase project ref and test-account emails moved from this file
+  into gitignored `docs/private/notes.md`.
+- Python venv and npm dependencies installed. `pytest`: 22 passed. `tsc --noEmit`: clean.
+
+**Next**
+- First simulator run against the live API. See "Where we left off" in the README.
+
 ## 2026-09-09 — Session 1: first real run against Supabase
 
 **Done**

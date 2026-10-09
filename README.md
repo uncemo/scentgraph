@@ -63,6 +63,37 @@ API and mobile app are filled in and gitignored.
 - The app's own sign-up flow has not been tested, because email confirmation is on in Supabase
   and the built-in mailer allows only a few emails per hour.
 
+## Where we left off (2026-10-09)
+
+**Done this session**
+
+- Repo moved: the private `scentgraph_solo` repo was archived on GitHub and its local folder
+  deleted. All v1 code now lives here, in the public `uncemo/scentgraph` repo, at `~/scentgraph`.
+- Private identifiers (Supabase project ref, test-account emails) moved out of the committed
+  docs into gitignored `docs/private/notes.md`. Real credentials are only in gitignored `.env`
+  files under `apps/api` and `apps/mobile`.
+- Dependencies installed and verified: API tests pass (22 passed) and the mobile app type-checks
+  with no errors.
+
+**Nothing has been run in the simulator yet.** That is the first thing to do next time.
+
+**Pick up here**
+
+1. Open two terminals in `~/scentgraph` and start both halves:
+   ```bash
+   cd apps/api && .venv/bin/uvicorn app.main:app --reload
+   ```
+   ```bash
+   cd apps/mobile && npx expo start   # then press i for the iOS Simulator
+   ```
+2. Sign in with a test account (details in `docs/private/notes.md`) and walk every screen:
+   sign-in → search → detail → tried/rank → my perfumes → profile/follow → feed.
+3. Write down anything broken in `docs/session-log.md`, then fix it.
+4. Continue down the "Needed updates" list below.
+
+**Housekeeping reminder.** `apps/api/.env`, `apps/mobile/.env` and `docs/private/notes.md` exist
+only on the dev Mac. Keep a copy in a password manager so a fresh clone can be made to work.
+
 ## Needed updates
 
 In order of priority:
