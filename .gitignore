@@ -1,0 +1,21 @@
+# env / secrets
+.env
+.env.*
+!.env.example
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# node / expo
+node_modules/
+.expo/
+dist/
+*.tgz
+
+# os / editor
+.DS_Store
+.idea/
+.vscode/
