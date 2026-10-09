@@ -1,0 +1,144 @@
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.auth import get_current_user
+from app.db import get_db
+from app.models import FeedEvent, Perfume, Profile, UserPerfume
+from app.schemas.rank import ComparisonPair, RankProgress, ReviewUpdate, UserPerfumeCreate
+from app.schemas.users import ProfileOut, ProfileUpdate, UserPerfumeOut
+from app.services import ranking
+
+router = APIRouter(prefix="/me", tags=["me"])
+
+
+async def _get_profile(db: AsyncSession, user_id: UUID) -> Profile:
+    profile = await db.get(Profile, user_id)
+    if profile is None:
+        raise HTTPException(404, "Profile not found")
+    return profile
+
+
+@router.get("", response_model=ProfileOut)
+async def get_me(
+    user_id: UUID = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+):
+    return await _get_profile(db, user_id)
+
+
+@router.patch("", response_model=ProfileOut)
+async def update_me(
+    body: ProfileUpdate,
+    user_id: UUID = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    profile = await _get_profile(db, user_id)
+    for field, value in body.model_dump(exclude_unset=True).items():
+        setattr(profile, field, value)
+    await db.commit()
+    return profile
+
+
+@router.get("/perfumes", response_model=list[UserPerfumeOut])
+async def my_perfumes(
+    status: str = Query("tried", pattern="^(tried|want)$"),
+    user_id: UUID = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    stmt = select(UserPerfume).where(
+        UserPerfume.user_id == user_id, UserPerfume.status == status
+    )
+    if status == "tried":
+        stmt = stmt.order_by(UserPerfume.rank_position)
+    else:
+        stmt = stmt.order_by(UserPerfume.created_at.desc())
+    return (await db.scalars(stmt)).all()
+
+
+@router.post("/perfumes", response_model=RankProgress)
+async def add_perfume(
+    body: UserPerfumeCreate,
+    user_id: UUID = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if body.status not in ("tried", "want"):
+        raise HTTPException(422, "status must be 'tried' or 'want'")
+    perfume = await db.get(Perfume, body.perfume_id)
+    if perfume is None:
+        raise HTTPException(404, "Perfume not found")
+
+    existing = await db.scalar(
+        select(UserPerfume).where(
+            UserPerfume.user_id == user_id, UserPerfume.perfume_id == body.perfume_id
+        )
+    )
+
+    if body.status == "want":
+        if existing is not None:
+            raise HTTPException(409, "Perfume already in your list")
+        db.add(UserPerfume(user_id=user_id, perfume_id=body.perfume_id, status="want"))
+        db.add(FeedEvent(user_id=user_id, type="wanted", perfume_id=body.perfume_id))
+        await db.commit()
+        return RankProgress(done=True)
+
+    # tried: re-ranking or want→tried removes the old entry first
+    if existing is not None:
+        await ranking.remove_ranked(db, user_id, existing)
+
+    rank_session, row = await ranking.start_ranking(db, user_id, body.perfume_id)
+    if row is not None:
+        await db.commit()
+        return RankProgress(done=True, rank_position=row.rank_position, score=float(row.score))
+
+    a, b = await ranking.current_comparison(db, rank_session)
+    await db.commit()
+    return RankProgress(
+        session_id=rank_session.id,
+        next_comparison=ComparisonPair.model_validate({"a": a, "b": b}, from_attributes=True),
+    )
+
+
+@router.delete("/perfumes/{perfume_id}", status_code=204)
+async def remove_perfume(
+    perfume_id: UUID,
+    user_id: UUID = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    existing = await db.scalar(
+        select(UserPerfume).where(
+            UserPerfume.user_id == user_id, UserPerfume.perfume_id == perfume_id
+        )
+    )
+    if existing is None:
+        raise HTTPException(404, "Perfume not in your list")
+    await ranking.remove_ranked(db, user_id, existing)
+    await db.commit()
+
+
+@router.patch("/perfumes/{perfume_id}", response_model=UserPerfumeOut)
+async def update_review(
+    perfume_id: UUID,
+    body: ReviewUpdate,
+    user_id: UUID = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    existing = await db.scalar(
+        select(UserPerfume).where(
+            UserPerfume.user_id == user_id, UserPerfume.perfume_id == perfume_id
+        )
+    )
+    if existing is None:
+        raise HTTPException(404, "Perfume not in your list")
+    existing.review = body.review
+    db.add(
+        FeedEvent(
+            user_id=user_id,
+            type="reviewed",
+            perfume_id=perfume_id,
+            payload={"review": body.review},
+        )
+    )
+    await db.commit()
+    return existing
