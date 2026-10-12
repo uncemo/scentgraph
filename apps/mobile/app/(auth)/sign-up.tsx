@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { Link } from 'expo-router';
 import { supabase } from '@/lib/supabase';
-import { AuthScreen, Field, FormError, PrimaryButton } from '@/components/AuthForm';
+import { signInWithGoogle } from '@/lib/oauth';
+import { AuthScreen, Field, FormError, GoogleButton, OrDivider, PrimaryButton } from '@/components/AuthForm';
 import { colors } from '@/constants/theme';
 
 const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
@@ -14,6 +15,7 @@ export default function SignUp() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
 
   async function handleSignUp() {
     setError(null);
@@ -38,6 +40,15 @@ export default function SignUp() {
       setNotice('Check your email to confirm your account, then sign in.');
     }
     // With email confirmation off, a session exists and the auth gate redirects.
+  }
+
+  async function handleGoogle() {
+    setError(null);
+    setGoogleBusy(true);
+    const result = await signInWithGoogle();
+    setGoogleBusy(false);
+    if (!result.ok && 'error' in result) setError(result.error);
+    // Cancelled: stay on the screen silently. Success: the auth gate redirects.
   }
 
   return (
@@ -71,6 +82,8 @@ export default function SignUp() {
         onPress={handleSignUp}
         disabled={busy || !email || !password || !username}
       />
+      <OrDivider />
+      <GoogleButton label={googleBusy ? 'Opening Google…' : 'Continue with Google'} onPress={handleGoogle} disabled={busy || googleBusy} />
       <Link href="/sign-in" asChild>
         <Pressable style={styles.switch}>
           <Text style={styles.switchText}>

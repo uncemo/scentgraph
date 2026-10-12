@@ -17,6 +17,8 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
     // SecureStore is unavailable on web; fall back to default (localStorage).
     ...(Platform.OS !== 'web' ? { storage: secureStoreAdapter } : {}),
+    // PKCE so OAuth (Google) can finish inside the app via exchangeCodeForSession.
+    flowType: 'pkce',
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,

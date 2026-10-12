@@ -45,6 +45,29 @@ export function PrimaryButton({ label, onPress, disabled }: { label: string; onP
   );
 }
 
+export function OrDivider() {
+  return (
+    <View style={styles.divider}>
+      <View style={styles.dividerLine} />
+      <Text style={styles.dividerText}>or</Text>
+      <View style={styles.dividerLine} />
+    </View>
+  );
+}
+
+export function GoogleButton({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      style={({ pressed }) => [styles.googleButton, (pressed || disabled) && styles.buttonDim]}
+    >
+      <Text style={styles.googleGlyph}>G</Text>
+      <Text style={styles.googleText}>{label}</Text>
+    </Pressable>
+  );
+}
+
 export function FormError({ message }: { message: string | null }) {
   if (!message) return null;
   return <Text style={styles.error}>{message}</Text>;
@@ -106,5 +129,41 @@ const styles = StyleSheet.create({
   error: {
     color: colors.danger,
     fontSize: 14,
+  },
+  divider: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginTop: 6,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: colors.hairline,
+  },
+  dividerText: {
+    fontSize: 13,
+    color: colors.muted,
+  },
+  googleButton: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1,
+    borderColor: colors.hairline,
+    backgroundColor: colors.card,
+    borderRadius: 12,
+    paddingVertical: 14,
+  },
+  googleGlyph: {
+    fontFamily: fonts.serifBold,
+    fontSize: 18,
+    color: colors.amber,
+  },
+  googleText: {
+    fontFamily: fonts.serif,
+    fontSize: 16,
+    color: colors.ink,
   },
 });

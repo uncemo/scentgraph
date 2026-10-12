@@ -35,4 +35,5 @@
 - [ ] 24c. Mobile: `eas.json` dev/prod profiles pointing at local vs hosted API
 - [ ] 24d. EAS build → TestFlight (needs Apple Developer + Expo accounts)
 - [ ] 24e. Re-enable email confirmation with a real mail provider (Resend/Postmark) before launch
+- [ ] 24f. Google sign-in: code done 2026-10-11, migration 0002 applied 2026-10-12; configure provider, test in simulator
 - [ ] 25. Keep docs updated (ongoing — README + docs/session-log.md)

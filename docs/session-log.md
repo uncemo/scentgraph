@@ -3,6 +3,40 @@
 Short notes per working session. Newest first. Anything a future session needs to know that
 the code and git history don't already say.
 
+## 2026-10-11 — First simulator run, Google sign-in
+
+**Done**
+- First ever simulator launch: API on :8000, Expo on :8082 (8081 was held by another project's
+  Metro), app opened in Expo Go on an iPhone 17 Pro. Sign-in screen renders correctly.
+- Sign-in **failed**: "A server with the specified hostname could not be found." The Supabase
+  host (`<ref>.supabase.co`, from `EXPO_PUBLIC_SUPABASE_URL`) returns NXDOMAIN from the local
+  resolver, 1.1.1.1 and 8.8.8.8, so it's not a Metro/cache problem. Most likely the free-tier
+  project was **paused** for inactivity (last real traffic 2026-09-09). Restore it from the
+  Supabase dashboard, then retry; nothing in the app needs to change.
+- Added **Google sign-in** (Supabase OAuth, PKCE, works in Expo Go): `lib/oauth.ts`,
+  `GoogleButton` + `OrDivider` in `components/AuthForm.tsx`, buttons on both auth screens,
+  `app/auth/callback.tsx` landing route, `flowType: 'pkce'` in `lib/supabase.ts`.
+  Untested end to end (Supabase was unreachable). Needs dashboard setup — see README.
+- Migration `0002_oauth_profile_fields.sql`: profile trigger now takes `display_name` from
+  Google's `full_name` / `name` metadata. **Not yet applied** (project unreachable).
+
+- **Later the same night (2026-10-12 00:30):** project restored from the dashboard, DNS resolves
+  again, email sign-in from the simulator works. Migration 0002 applied over the direct
+  Postgres connection (asyncpg from the API venv; no `psql` on this Mac) and verified.
+  While the DB host was still unresolved the API answered search with **500**; it should
+  probably be a 503 with a clear message — small follow-up.
+- Metro warns `WebCrypto API is not supported. Code challenge method will default to use
+  plain instead of sha256.` Supabase accepts the plain PKCE method, so Google sign-in will
+  work, but S256 is preferable. Follow-up: polyfill `crypto.subtle` (e.g. `expo-crypto` /
+  `expo-standard-web-crypto`) and re-check the warning is gone.
+
+**Next**
+1. Google provider setup in Supabase + Google Cloud (README → "Google sign-in setup"), then
+   test "Continue with Google" in the simulator.
+2. Full screen walkthrough with a test account; log regressions here.
+3. Decide on email confirmation for dev and test the app's own sign-up flow.
+4. Follow-ups: WebCrypto polyfill; API 503 when DB unreachable; username picker for OAuth users.
+
 ## 2026-10-09 — Repo move
 
 **Done**

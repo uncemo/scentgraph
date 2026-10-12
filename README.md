@@ -63,36 +63,54 @@ API and mobile app are filled in and gitignored.
 - The app's own sign-up flow has not been tested, because email confirmation is on in Supabase
   and the built-in mailer allows only a few emails per hour.
 
-## Where we left off (2026-10-09)
+## Where we left off (2026-10-11)
 
 **Done this session**
 
-- Repo moved: the private `scentgraph_solo` repo was archived on GitHub and its local folder
-  deleted. All v1 code now lives here, in the public `uncemo/scentgraph` repo, at `~/scentgraph`.
-- Private identifiers (Supabase project ref, test-account emails) moved out of the committed
-  docs into gitignored `docs/private/notes.md`. Real credentials are only in gitignored `.env`
-  files under `apps/api` and `apps/mobile`.
-- Dependencies installed and verified: API tests pass (22 passed) and the mobile app type-checks
-  with no errors.
-
-**Nothing has been run in the simulator yet.** That is the first thing to do next time.
+- First simulator run. The app launches in Expo Go on an iPhone 17 Pro and the sign-in
+  screen renders. Expo had to run on port 8082 because another project held 8081.
+- Sign-in first failed because the free-tier Supabase project had been **paused for
+  inactivity** (hostname returned NXDOMAIN). Restored from the dashboard; email sign-in from
+  the simulator then worked.
+- Google sign-in added (code only, untested — see "Google sign-in setup" below).
+- Migration `supabase/migrations/0002_oauth_profile_fields.sql` applied.
 
 **Pick up here**
 
-1. Open two terminals in `~/scentgraph` and start both halves:
+1. If the project was paused again: dashboard → **Restore project**, wait until
+   `nslookup <ref>.supabase.co` resolves (ref is in `docs/private/notes.md`).
+2. Do the "Google sign-in setup" steps below.
+3. Start both halves and walk every screen:
    ```bash
    cd apps/api && .venv/bin/uvicorn app.main:app --reload
    ```
    ```bash
-   cd apps/mobile && npx expo start   # then press i for the iOS Simulator
+   cd apps/mobile && npx expo start --port 8082   # then press i
    ```
-2. Sign in with a test account (details in `docs/private/notes.md`) and walk every screen:
-   sign-in → search → detail → tried/rank → my perfumes → profile/follow → feed.
-3. Write down anything broken in `docs/session-log.md`, then fix it.
-4. Continue down the "Needed updates" list below.
+   sign-in (email and Google) → search → detail → tried/rank → my perfumes → profile/follow → feed.
+4. Log anything broken in `docs/session-log.md`, fix it, then continue with "Needed updates".
 
 **Housekeeping reminder.** `apps/api/.env`, `apps/mobile/.env` and `docs/private/notes.md` exist
 only on the dev Mac. Keep a copy in a password manager so a fresh clone can be made to work.
+On the free tier, open the project (or hit the API) at least weekly or Supabase pauses it.
+
+## Google sign-in setup
+
+The app uses Supabase's OAuth flow with PKCE (`apps/mobile/lib/oauth.ts`), so it works in
+Expo Go without a native Google module. One-time setup:
+
+1. **Google Cloud Console** → APIs & Services → Credentials → Create credentials →
+   OAuth client ID → type **Web application**. Add the authorised redirect URI
+   `https://<ref>.supabase.co/auth/v1/callback`. Copy the client ID and client secret.
+   (If prompted, configure the OAuth consent screen first: External, app name ScentGraph.)
+2. **Supabase** → Authentication → Sign In / Providers → **Google** → enable, paste the client
+   ID and secret, save.
+3. **Supabase** → Authentication → URL Configuration → **Redirect URLs** → add:
+   - `exp://**` (Expo Go during development)
+   - `scentgraph://**` (built app; matches `scheme` in `app.json`)
+4. Google users get a profile with username `user_<8 chars>` and their Google name as display
+   name (after migration 0002). A "choose your username" step after first OAuth sign-in is a
+   follow-up task.
 
 ## Needed updates
 
@@ -116,9 +134,10 @@ In order of priority:
 5. **EAS build → TestFlight** (task 24d). Needs Apple Developer and Expo accounts.
 6. **Real mail provider** (task 24e). Re-enable email confirmation with Resend or Postmark
    before launch.
-7. **Catalogue growth** (see plan below). Schema additions needed on `perfumes`: `source`,
+7. **Username picker after Google sign-in.** OAuth users currently get `user_<8 chars>`.
+8. **Catalogue growth** (see plan below). Schema additions needed on `perfumes`: `source`,
    `external_id`, `affiliate_url`, `verified`.
-8. **Keep docs current** (task 25). This README plus a session log.
+9. **Keep docs current** (task 25). This README plus a session log.
 
 ## Catalogue data plan (target: 20k+ perfumes)
 
