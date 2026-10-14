@@ -2,14 +2,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { searchPerfumes } from '@/lib/api';
 import { colors, radius } from '@/constants/theme';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { PerfumeRow } from '@/components/PerfumeRow';
 import { Chip } from '@/components/Chip';
 import { Icon } from '@/components/Icon';
-import { EmptyView, ErrorView, ListSkeleton } from '@/components/StateViews';
+import { EmptyView, ErrorView, ListFooterLoading, ListSkeleton } from '@/components/StateViews';
+
+const PAGE_SIZE = 30;
 
 function useDebounced(value: string, delayMs: number) {
   const [debounced, setDebounced] = useState(value);
@@ -26,23 +28,39 @@ export default function SearchScreen() {
   const [focused, setFocused] = useState(false);
   const debouncedQuery = useDebounced(query.trim(), 250);
 
-  const { data, isPending, isError, error, refetch, isRefetching, isPlaceholderData } = useQuery({
+  const {
+    data: pages,
+    isPending,
+    isError,
+    error,
+    refetch,
+    isRefetching,
+    isPlaceholderData,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
     queryKey: ['perfumes', debouncedQuery],
-    queryFn: () => searchPerfumes({ q: debouncedQuery || undefined }),
+    queryFn: ({ pageParam }) => searchPerfumes({ q: debouncedQuery || undefined, limit: PAGE_SIZE, offset: pageParam }),
+    initialPageParam: 0,
+    // Offset paging: a short page means we've reached the end of the catalogue.
+    getNextPageParam: (lastPage, allPages) => (lastPage.length < PAGE_SIZE ? undefined : allPages.length * PAGE_SIZE),
     // Keep the previous results on screen while the next query loads, so typing doesn't flash a spinner.
     placeholderData: keepPreviousData,
   });
+  const data = useMemo(() => pages?.pages.flat() ?? [], [pages]);
 
   // Houses present in the current result set, as quick filters.
   const houses = useMemo(() => {
-    if (!data) return [];
     const seen = new Map<string, number>();
     for (const p of data) seen.set(p.house.name, (seen.get(p.house.name) ?? 0) + 1);
     return [...seen.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name);
   }, [data]);
 
+  // While more pages exist we only know a lower bound, hence the "+".
+  const count = `${data.length}${hasNextPage ? '+' : ''}`;
   const resultLabel =
-    data == null ? null : debouncedQuery ? `${data.length} ${data.length === 1 ? 'match' : 'matches'}` : `${data.length} perfumes`;
+    pages == null ? null : debouncedQuery ? `${count} ${data.length === 1 && !hasNextPage ? 'match' : 'matches'}` : `${count} perfumes`;
 
   return (
     <View style={styles.screen}>
@@ -103,8 +121,13 @@ export default function SearchScreen() {
           }
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
-          refreshing={isRefetching && !isPlaceholderData}
+          refreshing={isRefetching && !isFetchingNextPage && !isPlaceholderData}
           onRefresh={refetch}
+          onEndReached={() => {
+            if (hasNextPage && !isFetchingNextPage && !isPlaceholderData) fetchNextPage();
+          }}
+          onEndReachedThreshold={0.5}
+          ListFooterComponent={<ListFooterLoading visible={isFetchingNextPage} />}
           style={isPlaceholderData && styles.stale}
           contentContainerStyle={styles.list}
         />

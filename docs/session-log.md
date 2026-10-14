@@ -76,9 +76,10 @@ the code and git history don't already say.
    `eas.json` preview/production `EXPO_PUBLIC_API_URL`.
 3. EAS build → TestFlight needs an Apple Developer account (24d); a simulator build
    (`eas build -p ios --profile development`) needs none and gives a real `scentgraph://` scheme.
-4. Search only shows the first 30 perfumes (API default `limit`); add paging or raise the limit
-   once the catalogue grows.
-3. Email-confirmation decision for dev (unchanged), then Railway / EAS (24b–24e).
+4. ~~Search only shows the first 30 perfumes~~ — done later on 2026-10-14: the Search tab now
+   pages with `useInfiniteQuery` (30 per page, offset-based, footer spinner, "30+" count until
+   the last page loads). Verified on web against the 50-perfume seed.
+5. Email-confirmation decision for dev (unchanged), then Railway / EAS (24b–24e).
 
 ## 2026-10-11 — First simulator run, Google sign-in
 
