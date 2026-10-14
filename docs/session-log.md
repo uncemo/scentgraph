@@ -61,10 +61,22 @@ the code and git history don't already say.
 - The app also runs on **web** (`http://localhost:8082` from the same Metro) which is a handy
   way to click through screens without the simulator.
 
+- **Ship prep started.** Railway: project `scentgraph-api` (service `api`) created with the
+  CLI, logged in as Doruk. EAS: `apps/mobile/eas.json` with development (simulator, dev client),
+  preview (internal) and production profiles; `eas init` linked the app to
+  `@uncemo/scentgraph` (project id in `app.json` → `extra.eas.projectId`). Setting the Railway
+  variables and running the deploy were blocked by the agent's safety checks (secret store
+  write / production deploy), so those two commands are left for Doruk — see README "Deploy".
+- Supabase allow list cleaned: only `exp://**` and `scentgraph://**` remain.
+
 **Next**
 1. Simulator: sign out (Profile tab), **Continue with Google**, log in → should land on
    "Pick a username" → choose one → tabs. Then tick 24f.
-2. Search only shows the first 30 perfumes (API default `limit`); add paging or raise the limit
+2. Railway: set variables + `railway up` (README "Deploy"), then paste the domain into
+   `eas.json` preview/production `EXPO_PUBLIC_API_URL`.
+3. EAS build → TestFlight needs an Apple Developer account (24d); a simulator build
+   (`eas build -p ios --profile development`) needs none and gives a real `scentgraph://` scheme.
+4. Search only shows the first 30 perfumes (API default `limit`); add paging or raise the limit
    once the catalogue grows.
 3. Email-confirmation decision for dev (unchanged), then Railway / EAS (24b–24e).
 

@@ -31,8 +31,8 @@
 
 ## Phase D — Ship prep
 - [x] 24a. API: production guardrails (`ENVIRONMENT`, CORS lockdown), Dockerfile, `railway.json`
-- [ ] 24b. Deploy API to Railway (needs Railway account + session-pooler `DATABASE_URL`)
-- [ ] 24c. Mobile: `eas.json` dev/prod profiles pointing at local vs hosted API
+- [ ] 24b. Deploy API to Railway — project `scentgraph-api`, service `api`, variables and domain set 2026-10-14; **run `railway up --service api` from `apps/api`**, then check `/health`
+- [x] 24c. Mobile: `eas.json` development/preview/production profiles (2026-10-14; put the Railway domain into the preview/production `EXPO_PUBLIC_API_URL`); EAS project `@uncemo/scentgraph` linked
 - [ ] 24d. EAS build → TestFlight (needs Apple Developer + Expo accounts)
 - [ ] 24e. Re-enable email confirmation with a real mail provider (Resend/Postmark) before launch
 - [ ] 24f. Google sign-in: code done 2026-10-11, migration 0002 applied 2026-10-12, Google provider + redirect URLs configured 2026-10-13; **remaining: tap through once in the simulator**

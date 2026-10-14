@@ -130,13 +130,26 @@ In order of priority:
    Authentication → Providers → Email in Supabase, or confirm test users in SQL
    (`update auth.users set email_confirmed_at = now() where email = ...`). Then test sign-up
    from the app.
-3. **Deploy the API to Railway** (task 24b). Root directory `apps/api`; variables
-   `ENVIRONMENT=production`, `DATABASE_URL` (Supabase **session pooler**, port 5432, with the
-   `postgresql+asyncpg://` prefix — the direct host is IPv6-only and Railway has no IPv6
-   egress; the transaction pooler on 6543 breaks asyncpg prepared statements), `SUPABASE_URL`,
-   `CORS_ORIGINS`. `GET /health` should return `{"status": "ok", "environment": "production"}`.
-4. **Mobile dev/prod config** (task 24c). `eas.json` with dev and prod profiles pointing at the
-   local vs hosted API.
+3. **Deploy the API to Railway** (task 24b). Project `scentgraph-api`, service `api` already
+   exist (created 2026-10-14). From `apps/api`, with the Railway CLI logged in:
+   ```bash
+   railway link            # pick scentgraph-api → api, once per clone
+   railway variables --service api \
+     --set "ENVIRONMENT=production" \
+     --set "DATABASE_URL=$(grep ^DATABASE_URL= .env | cut -d= -f2-)" \
+     --set "SUPABASE_URL=$(grep ^SUPABASE_URL= .env | cut -d= -f2-)" \
+     --set "CORS_ORIGINS=" --skip-deploys
+   railway domain --service api   # prints the public URL
+   railway up --service api --detach
+   ```
+   `DATABASE_URL` must be the Supabase **session pooler** (port 5432, `postgresql+asyncpg://`
+   prefix — the direct host is IPv6-only and Railway has no IPv6 egress; the transaction pooler
+   on 6543 breaks asyncpg prepared statements). The local `.env` already holds that URL.
+   `GET /health` on the domain should return `{"status": "ok", "environment": "production"}`.
+   Then put the domain into `apps/mobile/eas.json` (preview/production `EXPO_PUBLIC_API_URL`).
+4. ~~**Mobile dev/prod config** (task 24c).~~ Done: `eas.json` has development (simulator +
+   dev client), preview and production profiles; the app is linked to EAS project
+   `@uncemo/scentgraph`.
 5. **EAS build → TestFlight** (task 24d). Needs Apple Developer and Expo accounts.
 6. **Real mail provider** (task 24e). Re-enable email confirmation with Resend or Postmark
    before launch.
