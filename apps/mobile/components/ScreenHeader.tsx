@@ -6,18 +6,26 @@ import { colors, fonts } from '@/constants/theme';
 interface ScreenHeaderProps {
   title: string;
   subtitle?: string;
+  /** Small uppercase label above the title. */
+  eyebrow?: string;
   right?: ReactNode;
+  /** Rendered under the title block, full width (search fields, segmented controls). */
+  children?: ReactNode;
 }
 
-export function ScreenHeader({ title, subtitle, right }: ScreenHeaderProps) {
+export function ScreenHeader({ title, subtitle, eyebrow, right, children }: ScreenHeaderProps) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.container, { paddingTop: insets.top + 16 }]}>
-      <View style={styles.textBlock}>
-        <Text style={styles.title}>{title}</Text>
-        {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+    <View style={[styles.container, { paddingTop: insets.top + 12 }]}>
+      <View style={styles.row}>
+        <View style={styles.textBlock}>
+          {eyebrow ? <Text style={styles.eyebrow}>{eyebrow}</Text> : null}
+          <Text style={styles.title}>{title}</Text>
+          {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+        </View>
+        {right ? <View style={styles.right}>{right}</View> : null}
       </View>
-      {right}
+      {children ? <View style={styles.children}>{children}</View> : null}
     </View>
   );
 }
@@ -25,23 +33,42 @@ export function ScreenHeader({ title, subtitle, right }: ScreenHeaderProps) {
 const styles = StyleSheet.create({
   container: {
     paddingHorizontal: 20,
-    paddingBottom: 16,
+    paddingBottom: 12,
+    backgroundColor: colors.paper,
+  },
+  row: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'space-between',
-    backgroundColor: colors.paper,
+    gap: 12,
   },
   textBlock: {
     flex: 1,
   },
+  eyebrow: {
+    fontSize: 12,
+    fontWeight: '600',
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+    color: colors.amber,
+    marginBottom: 6,
+  },
   title: {
     fontFamily: fonts.serifBold,
-    fontSize: 30,
+    fontSize: 34,
+    lineHeight: 40,
     color: colors.ink,
+    letterSpacing: -0.5,
   },
   subtitle: {
     marginTop: 4,
-    fontSize: 14,
+    fontSize: 15,
     color: colors.muted,
+  },
+  right: {
+    paddingBottom: 4,
+  },
+  children: {
+    marginTop: 14,
   },
 });

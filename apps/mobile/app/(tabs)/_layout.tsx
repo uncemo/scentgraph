@@ -1,9 +1,12 @@
 import { Tabs } from 'expo-router';
-import { ColorValue, Text } from 'react-native';
-import { colors, fonts } from '@/constants/theme';
+import type { ColorValue } from 'react-native';
+import { colors } from '@/constants/theme';
+import { Icon, IconName } from '@/components/Icon';
 
-function TabGlyph({ glyph, color }: { glyph: string; color: ColorValue }) {
-  return <Text style={{ fontSize: 19, color, fontFamily: fonts.serif }}>{glyph}</Text>;
+function tabIcon(active: IconName, inactive: IconName) {
+  return ({ color, focused }: { color: ColorValue; focused: boolean }) => (
+    <Icon name={focused ? active : inactive} size={24} color={color} />
+  );
 }
 
 export default function TabsLayout() {
@@ -20,37 +23,14 @@ export default function TabsLayout() {
         },
         tabBarLabelStyle: {
           fontSize: 11,
+          fontWeight: '600',
         },
       }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Search',
-          tabBarIcon: ({ color }) => <TabGlyph glyph="◎" color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="feed"
-        options={{
-          title: 'Feed',
-          tabBarIcon: ({ color }) => <TabGlyph glyph="✦" color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="my-perfumes"
-        options={{
-          title: 'My Perfumes',
-          tabBarIcon: ({ color }) => <TabGlyph glyph="№" color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: 'Profile',
-          tabBarIcon: ({ color }) => <TabGlyph glyph="◉" color={color} />,
-        }}
-      />
+      <Tabs.Screen name="index" options={{ title: 'Search', tabBarIcon: tabIcon('search', 'search-outline') }} />
+      <Tabs.Screen name="feed" options={{ title: 'Feed', tabBarIcon: tabIcon('sparkles', 'sparkles-outline') }} />
+      <Tabs.Screen name="my-perfumes" options={{ title: 'My Perfumes', tabBarIcon: tabIcon('podium', 'podium-outline') }} />
+      <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: tabIcon('person-circle', 'person-circle-outline') }} />
     </Tabs>
   );
 }

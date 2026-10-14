@@ -64,7 +64,8 @@ export interface PublicProfile extends Profile {
     followers: number;
     following: number;
   };
-  top_perfumes: UserPerfume[];
+  /** Ranked perfumes, best first (API field name: `top`). */
+  top: UserPerfume[];
   is_following: boolean;
 }
 
@@ -94,6 +95,6 @@ export interface FeedEvent {
 }
 
 export interface FeedPage {
-  events: FeedEvent[];
+  items: FeedEvent[];
   next_cursor: string | null;
 }

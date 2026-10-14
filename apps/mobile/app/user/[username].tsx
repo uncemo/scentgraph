@@ -1,9 +1,10 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { followUser, getUser, unfollowUser } from '@/lib/api';
-import { colors, fonts } from '@/constants/theme';
+import { colors } from '@/constants/theme';
 import { ProfileView } from '@/components/ProfileView';
+import { Button, IconButton } from '@/components/Button';
 import { ErrorView, LoadingView } from '@/components/StateViews';
 import { useToast } from '@/components/Toast';
 
@@ -43,21 +44,19 @@ export default function UserProfile() {
         profile={data}
         refreshing={isRefetching}
         onRefresh={refetch}
-        topLeft={
-          <Pressable onPress={() => router.back()} hitSlop={12}>
-            <Text style={styles.back}>← Back</Text>
-          </Pressable>
-        }
+        topLeft={<IconButton icon="chevron-back" onPress={() => router.back()} accessibilityLabel="Back" />}
         actions={
-          <Pressable
-            style={[styles.followBtn, following && styles.followingBtn]}
-            disabled={followMutation.isPending}
-            onPress={() => followMutation.mutate(!following)}
-          >
-            <Text style={[styles.followText, following && styles.followingText]}>
-              {followMutation.isPending ? '…' : following ? 'Following ✓' : 'Follow'}
-            </Text>
-          </Pressable>
+          <View style={styles.actions}>
+            <Button
+              label={following ? 'Following' : 'Follow'}
+              icon={following ? 'checkmark' : 'person-add-outline'}
+              variant={following ? 'secondary' : 'primary'}
+              size="md"
+              loading={followMutation.isPending}
+              onPress={() => followMutation.mutate(!following)}
+              style={styles.followBtn}
+            />
+          </View>
         }
       />
     </View>
@@ -69,28 +68,10 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.paper,
   },
-  back: {
-    color: colors.amber,
-    fontSize: 16,
+  actions: {
+    alignItems: 'center',
   },
   followBtn: {
-    alignSelf: 'center',
-    backgroundColor: colors.amber,
-    borderRadius: 10,
-    paddingVertical: 10,
-    paddingHorizontal: 36,
-  },
-  followingBtn: {
-    backgroundColor: 'transparent',
-    borderWidth: 1.5,
-    borderColor: colors.amber,
-  },
-  followText: {
-    fontFamily: fonts.serif,
-    color: colors.paper,
-    fontSize: 15,
-  },
-  followingText: {
-    color: colors.amber,
+    minWidth: 180,
   },
 });

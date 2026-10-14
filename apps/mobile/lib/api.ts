@@ -73,7 +73,7 @@ export function getMe() {
   return request<Profile>('/me');
 }
 
-export function updateMe(body: { display_name?: string; bio?: string; avatar_url?: string }) {
+export function updateMe(body: { username?: string; display_name?: string; bio?: string; avatar_url?: string }) {
   return request<Profile>('/me', { method: 'PATCH', body: JSON.stringify(body) });
 }
 

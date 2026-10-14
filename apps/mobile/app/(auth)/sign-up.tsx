@@ -3,10 +3,9 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 import { Link } from 'expo-router';
 import { supabase } from '@/lib/supabase';
 import { signInWithGoogle } from '@/lib/oauth';
-import { AuthScreen, Field, FormError, GoogleButton, OrDivider, PrimaryButton } from '@/components/AuthForm';
-import { colors } from '@/constants/theme';
-
-const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
+import { AuthScreen, Field, FormError, FormNotice, GoogleButton, OrDivider, PrimaryButton } from '@/components/AuthForm';
+import { normalizeUsername, usernameProblem } from '@/lib/username';
+import { colors, fonts } from '@/constants/theme';
 
 export default function SignUp() {
   const [username, setUsername] = useState('');
@@ -20,9 +19,10 @@ export default function SignUp() {
   async function handleSignUp() {
     setError(null);
     setNotice(null);
-    const cleanUsername = username.trim().toLowerCase();
-    if (!USERNAME_RE.test(cleanUsername)) {
-      setError('Username must be 3–20 characters: lowercase letters, numbers, underscores.');
+    const cleanUsername = normalizeUsername(username);
+    const problem = usernameProblem(cleanUsername);
+    if (problem) {
+      setError(problem);
       return;
     }
     setBusy(true);
@@ -48,67 +48,76 @@ export default function SignUp() {
     const result = await signInWithGoogle();
     setGoogleBusy(false);
     if (!result.ok && 'error' in result) setError(result.error);
-    // Cancelled: stay on the screen silently. Success: the auth gate redirects.
   }
 
   return (
-    <AuthScreen title="Create account" subtitle="Rank what you've smelled. Find what's next.">
+    <AuthScreen
+      title="Create account"
+      subtitle="Rank what you've smelled. Find what's next."
+      footer={
+        <Link href="/sign-in" asChild>
+          <Pressable hitSlop={8}>
+            <Text style={styles.switchText}>
+              Already have an account? <Text style={styles.switchAccent}>Sign in</Text>
+            </Text>
+          </Pressable>
+        </Link>
+      }
+    >
       <Field
+        icon="at-outline"
         placeholder="Username"
         autoCapitalize="none"
         autoCorrect={false}
+        textContentType="username"
         value={username}
         onChangeText={setUsername}
+        returnKeyType="next"
+        hint="3–20 characters: lowercase letters, numbers, underscores."
       />
       <Field
+        icon="mail-outline"
         placeholder="Email"
         autoCapitalize="none"
         keyboardType="email-address"
         autoComplete="email"
+        textContentType="emailAddress"
         value={email}
         onChangeText={setEmail}
+        returnKeyType="next"
       />
       <Field
+        icon="lock-closed-outline"
         placeholder="Password (min 6 characters)"
         secureTextEntry
         autoComplete="new-password"
+        textContentType="newPassword"
         value={password}
         onChangeText={setPassword}
+        returnKeyType="go"
+        onSubmitEditing={handleSignUp}
       />
       <FormError message={error} />
-      {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+      <FormNotice message={notice} />
       <PrimaryButton
-        label={busy ? 'Creating…' : 'Create account'}
+        label="Create account"
         onPress={handleSignUp}
-        disabled={busy || !email || !password || !username}
+        loading={busy}
+        disabled={!email || !password || !username || googleBusy}
       />
       <OrDivider />
-      <GoogleButton label={googleBusy ? 'Opening Google…' : 'Continue with Google'} onPress={handleGoogle} disabled={busy || googleBusy} />
-      <Link href="/sign-in" asChild>
-        <Pressable style={styles.switch}>
-          <Text style={styles.switchText}>
-            Already have an account? <Text style={styles.switchAccent}>Sign in</Text>
-          </Text>
-        </Pressable>
-      </Link>
+      <GoogleButton label="Continue with Google" onPress={handleGoogle} loading={googleBusy} disabled={busy} />
     </AuthScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  notice: {
-    color: colors.amber,
-    fontSize: 14,
-  },
-  switch: {
-    marginTop: 20,
-    alignItems: 'center',
-  },
   switchText: {
-    fontSize: 14,
+    fontSize: 15,
     color: colors.muted,
   },
   switchAccent: {
+    fontFamily: fonts.serif,
     color: colors.amber,
   },
 });

@@ -3,7 +3,7 @@ import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { View } from 'react-native';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import {
   Fraunces_400Regular,
   Fraunces_600SemiBold,
@@ -12,6 +12,8 @@ import {
 } from '@expo-google-fonts/fraunces';
 import { colors } from '@/constants/theme';
 import { SessionProvider, useSession } from '@/lib/session';
+import { getMe } from '@/lib/api';
+import { isPlaceholderUsername } from '@/lib/username';
 import { ToastProvider } from '@/components/Toast';
 
 SplashScreen.preventAutoHideAsync();
@@ -30,17 +32,25 @@ function AuthGate({ fontsLoaded }: { fontsLoaded: boolean }) {
   const segments = useSegments();
   const router = useRouter();
 
-  const ready = fontsLoaded && !loading;
+  // OAuth sign-ups get a placeholder username from the DB trigger; hold them on the
+  // picker until they choose one. One /me request per launch, shared with the Profile tab.
+  const me = useQuery({ queryKey: ['me'], queryFn: getMe, enabled: !!session });
+  const needsUsername = !!session && isPlaceholderUsername(me.data?.username);
+
+  const ready = fontsLoaded && !loading && (!session || me.isFetched);
 
   useEffect(() => {
     if (!ready) return;
     const inAuthGroup = segments[0] === '(auth)';
+    const onPicker = segments[0] === 'choose-username';
     if (!session && !inAuthGroup) {
       router.replace('/sign-in');
-    } else if (session && inAuthGroup) {
+    } else if (session && needsUsername && !onPicker) {
+      router.replace('/choose-username');
+    } else if (session && !needsUsername && (inAuthGroup || onPicker)) {
       router.replace('/');
     }
-  }, [ready, session, segments, router]);
+  }, [ready, session, needsUsername, segments, router]);
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
@@ -56,6 +66,7 @@ function AuthGate({ fontsLoaded }: { fontsLoaded: boolean }) {
       }}
     >
       <Stack.Screen name="(auth)" />
+      <Stack.Screen name="choose-username" options={{ gestureEnabled: false }} />
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="perfume/[id]" />
       <Stack.Screen name="user/[username]" />

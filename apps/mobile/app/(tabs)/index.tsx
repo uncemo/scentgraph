@@ -1,12 +1,14 @@
 // Search — the default tab.
-import { useEffect, useState } from 'react';
-import { FlatList, StyleSheet, TextInput, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { searchPerfumes } from '@/lib/api';
-import { colors } from '@/constants/theme';
+import { colors, radius } from '@/constants/theme';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { PerfumeRow } from '@/components/PerfumeRow';
+import { Chip } from '@/components/Chip';
+import { Icon } from '@/components/Icon';
 import { EmptyView, ErrorView, ListSkeleton } from '@/components/StateViews';
 
 function useDebounced(value: string, delayMs: number) {
@@ -21,7 +23,8 @@ function useDebounced(value: string, delayMs: number) {
 export default function SearchScreen() {
   const router = useRouter();
   const [query, setQuery] = useState('');
-  const debouncedQuery = useDebounced(query, 250);
+  const [focused, setFocused] = useState(false);
+  const debouncedQuery = useDebounced(query.trim(), 250);
 
   const { data, isPending, isError, error, refetch, isRefetching, isPlaceholderData } = useQuery({
     queryKey: ['perfumes', debouncedQuery],
@@ -30,27 +33,49 @@ export default function SearchScreen() {
     placeholderData: keepPreviousData,
   });
 
+  // Houses present in the current result set, as quick filters.
+  const houses = useMemo(() => {
+    if (!data) return [];
+    const seen = new Map<string, number>();
+    for (const p of data) seen.set(p.house.name, (seen.get(p.house.name) ?? 0) + 1);
+    return [...seen.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name);
+  }, [data]);
+
+  const resultLabel =
+    data == null ? null : debouncedQuery ? `${data.length} ${data.length === 1 ? 'match' : 'matches'}` : `${data.length} perfumes`;
+
   return (
     <View style={styles.screen}>
-      <ScreenHeader title="Search" subtitle="Find a fragrance to rank" />
-      <View style={styles.searchWrap}>
-        <TextInput
-          style={styles.search}
-          placeholder="Perfume or house…"
-          placeholderTextColor={colors.muted}
-          value={query}
-          onChangeText={setQuery}
-          autoCorrect={false}
-          returnKeyType="search"
-          clearButtonMode="while-editing"
-        />
-      </View>
+      <ScreenHeader title="Search" subtitle="Find a fragrance to rank">
+        <View style={[styles.searchField, focused && styles.searchFieldFocused]}>
+          <Icon name="search" size={18} color={focused ? colors.amber : colors.muted} />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Perfume or house"
+            placeholderTextColor={colors.muted}
+            value={query}
+            onChangeText={setQuery}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            autoCorrect={false}
+            autoCapitalize="none"
+            returnKeyType="search"
+          />
+          {query ? (
+            <Pressable onPress={() => setQuery('')} hitSlop={10} accessibilityLabel="Clear search">
+              <Icon name="close-circle" size={18} color={colors.hairlineStrong} />
+            </Pressable>
+          ) : null}
+        </View>
+      </ScreenHeader>
+
       {isPending ? (
         <ListSkeleton />
       ) : isError ? (
         <ErrorView message={error.message} onRetry={refetch} />
       ) : data.length === 0 ? (
         <EmptyView
+          icon="search-outline"
           title={debouncedQuery ? `Nothing for “${debouncedQuery}”` : 'No perfumes yet'}
           hint={debouncedQuery ? 'Try another name or house.' : 'The catalogue is empty. Pull to refresh.'}
         />
@@ -58,9 +83,24 @@ export default function SearchScreen() {
         <FlatList
           data={data}
           keyExtractor={(item) => item.id}
-          renderItem={({ item }) => (
-            <PerfumeRow perfume={item} onPress={() => router.push(`/perfume/${item.id}`)} />
-          )}
+          renderItem={({ item }) => <PerfumeRow perfume={item} onPress={() => router.push(`/perfume/${item.id}`)} />}
+          ListHeaderComponent={
+            <View>
+              {houses.length > 1 ? (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.chips}
+                  keyboardShouldPersistTaps="handled"
+                >
+                  {houses.map((h) => (
+                    <Chip key={h} label={h} selected={debouncedQuery.toLowerCase() === h.toLowerCase()} onPress={() => setQuery(query.toLowerCase() === h.toLowerCase() ? '' : h)} />
+                  ))}
+                </ScrollView>
+              ) : null}
+              {resultLabel ? <Text style={styles.resultLabel}>{resultLabel}</Text> : null}
+            </View>
+          }
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           refreshing={isRefetching && !isPlaceholderData}
@@ -78,19 +118,40 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.paper,
   },
-  searchWrap: {
-    paddingHorizontal: 20,
-    paddingBottom: 12,
-  },
-  search: {
-    borderWidth: 1,
+  searchField: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1.5,
     borderColor: colors.hairline,
     backgroundColor: colors.card,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    borderRadius: radius.m,
+    paddingHorizontal: 14,
+    height: 50,
+  },
+  searchFieldFocused: {
+    borderColor: colors.amber,
+  },
+  searchInput: {
+    flex: 1,
     fontSize: 16,
     color: colors.ink,
+    paddingVertical: 0,
+  },
+  chips: {
+    paddingHorizontal: 20,
+    gap: 8,
+    paddingBottom: 4,
+  },
+  resultLabel: {
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 4,
+    fontSize: 12,
+    fontWeight: '600',
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    color: colors.muted,
   },
   list: {
     paddingBottom: 24,

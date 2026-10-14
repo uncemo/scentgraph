@@ -3,11 +3,16 @@
 // then walks the binary search via POST /rank/{session_id}/answer until done.
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
+import * as Haptics from 'expo-haptics';
 import { addMyPerfume, answerRank, ApiError } from '@/lib/api';
-import { colors, fonts } from '@/constants/theme';
+import { colors, fonts, radius, shadow } from '@/constants/theme';
 import { Bottle } from '@/components/Bottle';
+import { Meniscus } from '@/components/Meniscus';
+import { Button, IconButton } from '@/components/Button';
+import { Icon } from '@/components/Icon';
 import { LoadingView } from '@/components/StateViews';
 import type { Comparison, Perfume, RankStep } from '@/types/api';
 
@@ -18,19 +23,27 @@ type Phase =
   | { kind: 'error'; message: string; retry?: () => void };
 
 function ChoiceCard({ perfume, onPress, disabled }: { perfume: Perfume; onPress: () => void; disabled: boolean }) {
+  const meta = [perfume.house.name, perfume.year ? String(perfume.year) : null].filter(Boolean).join(' · ');
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+      accessibilityRole="button"
+      accessibilityLabel={`Prefer ${perfume.name}`}
+      style={({ pressed }) => [styles.card, pressed && styles.cardPressed, disabled && styles.cardDisabled]}
     >
-      <Bottle houseName={perfume.house.name} size={64} />
-      <Text style={styles.cardName} numberOfLines={3}>
-        {perfume.name}
-      </Text>
-      <Text style={styles.cardHouse} numberOfLines={1}>
-        {perfume.house.name}
-      </Text>
+      <Bottle houseName={perfume.house.name} size={56} />
+      <View style={styles.cardText}>
+        <Text style={styles.cardName} numberOfLines={2}>
+          {perfume.name}
+        </Text>
+        <Text style={styles.cardHouse} numberOfLines={1}>
+          {meta}
+        </Text>
+      </View>
+      <View style={styles.cardPick}>
+        <Icon name="chevron-forward" size={18} color={colors.amber} />
+      </View>
     </Pressable>
   );
 }
@@ -38,9 +51,11 @@ function ChoiceCard({ perfume, onPress, disabled }: { perfume: Perfume; onPress:
 export default function RankModal() {
   const { perfumeId, perfumeName } = useLocalSearchParams<{ perfumeId: string; perfumeName?: string }>();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const [phase, setPhase] = useState<Phase>({ kind: 'starting' });
   const [answering, setAnswering] = useState(false);
+  const [answered, setAnswered] = useState(0);
   const started = useRef(false);
 
   function applyStep(step: RankStep, sessionId?: string) {
@@ -49,6 +64,7 @@ export default function RankModal() {
       queryClient.invalidateQueries({ queryKey: ['feed'] });
       queryClient.invalidateQueries({ queryKey: ['me'] });
       queryClient.invalidateQueries({ queryKey: ['perfume', perfumeId] });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       setPhase({ kind: 'done', rankPosition: step.rank_position, score: step.score });
     } else {
       setPhase({ kind: 'comparing', sessionId: sessionId ?? step.session_id, pair: step.next_comparison });
@@ -63,7 +79,7 @@ export default function RankModal() {
       .catch((e: unknown) => {
         // 409 = already on the list; retrying won't help, so no retry button.
         if (e instanceof ApiError && e.status === 409) {
-          setPhase({ kind: 'error', message: 'Already ranked — remove it from My Perfumes first to re-rank.' });
+          setPhase({ kind: 'error', message: 'This one is already ranked. Use “Re-rank” in My Perfumes to place it again.' });
           return;
         }
         setPhase({ kind: 'error', message: e instanceof Error ? e.message : 'Could not start ranking.', retry: start });
@@ -81,8 +97,10 @@ export default function RankModal() {
     if (phase.kind !== 'comparing' || answering) return;
     const current = phase;
     setAnswering(true);
+    Haptics.selectionAsync().catch(() => {});
     try {
       const step = await answerRank(current.sessionId, winnerId);
+      setAnswered((n) => n + 1);
       applyStep(step, current.sessionId);
     } catch (e) {
       // The comparison wasn't recorded; retry puts the same pair back on screen.
@@ -96,17 +114,37 @@ export default function RankModal() {
     }
   }
 
+  function close() {
+    router.back();
+  }
+
   return (
-    <View style={styles.screen}>
+    <View style={[styles.screen, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16 }]}>
+      <View style={styles.topBar}>
+        <View style={styles.topText}>
+          <Text style={styles.kicker}>Ranking</Text>
+          <Text style={styles.subject} numberOfLines={1}>
+            {perfumeName ?? 'your perfume'}
+          </Text>
+        </View>
+        <IconButton icon="close" onPress={close} accessibilityLabel="Close" />
+      </View>
+
       {phase.kind === 'starting' && <LoadingView />}
 
       {phase.kind === 'comparing' && (
         <View style={styles.body}>
-          <Text style={styles.kicker}>Ranking {perfumeName ?? 'your perfume'}</Text>
           <Text style={styles.question}>Which do you prefer?</Text>
+          <Text style={styles.hint}>
+            {answered === 0 ? 'A few quick picks slot it into your list.' : `${answered} ${answered === 1 ? 'pick' : 'picks'} so far`}
+          </Text>
           <View style={styles.cards}>
             <ChoiceCard perfume={phase.pair.a} onPress={() => choose(phase.pair.a.id)} disabled={answering} />
-            <Text style={styles.vs}>or</Text>
+            <View style={styles.vsRow}>
+              <View style={styles.vsLine} />
+              <Text style={styles.vs}>or</Text>
+              <View style={styles.vsLine} />
+            </View>
             <ChoiceCard perfume={phase.pair.b} onPress={() => choose(phase.pair.b.id)} disabled={answering} />
           </View>
         </View>
@@ -114,27 +152,32 @@ export default function RankModal() {
 
       {phase.kind === 'done' && (
         <View style={styles.body}>
-          <Text style={styles.doneKicker}>Slotted in</Text>
-          <Text style={styles.donePosition}>#{phase.rankPosition}</Text>
-          <Text style={styles.doneScore}>score {phase.score.toFixed(1)}</Text>
-          <Pressable style={styles.doneBtn} onPress={() => router.back()}>
-            <Text style={styles.doneBtnText}>Done</Text>
-          </Pressable>
+          <View style={styles.doneCard}>
+            <Meniscus score={phase.score} size={112} />
+            <Text style={styles.doneKicker}>Slotted in at</Text>
+            <Text style={styles.donePosition}>#{phase.rankPosition}</Text>
+            <Text style={styles.doneHint}>
+              {perfumeName ?? 'It'} now sits at number {phase.rankPosition} in your list with a score of {phase.score.toFixed(1)}.
+            </Text>
+          </View>
+          <View style={styles.doneActions}>
+            <Button label="See my list" icon="podium-outline" onPress={() => router.replace('/my-perfumes')} />
+            <Button label="Done" variant="ghost" onPress={close} />
+          </View>
         </View>
       )}
 
       {phase.kind === 'error' && (
         <View style={styles.body}>
+          <View style={styles.errorIcon}>
+            <Icon name="alert-circle-outline" size={28} color={colors.danger} />
+          </View>
           <Text style={styles.question}>Couldn't rank</Text>
           <Text style={styles.errorText}>{phase.message}</Text>
-          {phase.retry ? (
-            <Pressable style={styles.doneBtn} onPress={phase.retry}>
-              <Text style={styles.doneBtnText}>Try again</Text>
-            </Pressable>
-          ) : null}
-          <Pressable style={phase.retry ? styles.closeLink : styles.doneBtn} onPress={() => router.back()}>
-            <Text style={phase.retry ? styles.closeLinkText : styles.doneBtnText}>Close</Text>
-          </Pressable>
+          <View style={styles.doneActions}>
+            {phase.retry ? <Button label="Try again" icon="refresh" onPress={phase.retry} /> : null}
+            <Button label="Close" variant={phase.retry ? 'ghost' : 'primary'} onPress={close} />
+          </View>
         </View>
       )}
     </View>
@@ -145,98 +188,158 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.paper,
+    paddingHorizontal: 20,
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  topText: {
+    flex: 1,
+  },
+  kicker: {
+    fontSize: 12,
+    fontWeight: '600',
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+    color: colors.amber,
+  },
+  subject: {
+    fontFamily: fonts.serif,
+    fontSize: 18,
+    color: colors.ink,
+    marginTop: 2,
   },
   body: {
     flex: 1,
-    alignItems: 'center',
     justifyContent: 'center',
-    padding: 24,
-  },
-  kicker: {
-    fontSize: 14,
-    color: colors.muted,
-    marginBottom: 8,
+    paddingBottom: 24,
   },
   question: {
     fontFamily: fonts.serifBold,
-    fontSize: 26,
+    fontSize: 28,
     color: colors.ink,
-    marginBottom: 36,
+    textAlign: 'center',
+    letterSpacing: -0.4,
+  },
+  hint: {
+    marginTop: 6,
+    fontSize: 14,
+    color: colors.muted,
     textAlign: 'center',
   },
   cards: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
+    marginTop: 28,
+    gap: 6,
   },
   card: {
-    flex: 1,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.hairline,
-    borderRadius: 18,
-    paddingVertical: 28,
-    paddingHorizontal: 14,
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 14,
+    backgroundColor: colors.card,
+    borderWidth: 1.5,
+    borderColor: colors.hairline,
+    borderRadius: radius.l,
+    padding: 16,
+    ...shadow.card,
   },
   cardPressed: {
     borderColor: colors.amber,
-    backgroundColor: 'rgba(166,107,61,0.06)',
+    backgroundColor: colors.amberTint,
+  },
+  cardDisabled: {
+    opacity: 0.7,
+  },
+  cardText: {
+    flex: 1,
   },
   cardName: {
     fontFamily: fonts.serif,
-    fontSize: 17,
+    fontSize: 19,
     color: colors.ink,
-    textAlign: 'center',
+    lineHeight: 24,
   },
   cardHouse: {
+    marginTop: 3,
     fontSize: 13,
     color: colors.muted,
   },
+  cardPick: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: colors.amberTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  vsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 6,
+  },
+  vsLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: colors.hairline,
+  },
   vs: {
     fontFamily: fonts.serifLight,
-    fontSize: 15,
+    fontSize: 14,
     color: colors.muted,
   },
+  doneCard: {
+    alignItems: 'center',
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.hairline,
+    borderRadius: radius.xl,
+    padding: 28,
+    ...shadow.card,
+  },
   doneKicker: {
-    fontSize: 15,
+    marginTop: 20,
+    fontSize: 13,
+    fontWeight: '600',
+    letterSpacing: 1,
+    textTransform: 'uppercase',
     color: colors.muted,
   },
   donePosition: {
     fontFamily: fonts.serifBold,
     fontSize: 64,
+    lineHeight: 70,
     color: colors.amber,
-    marginVertical: 4,
+    letterSpacing: -2,
   },
-  doneScore: {
-    fontFamily: fonts.serif,
-    fontSize: 20,
-    color: colors.ink,
+  doneHint: {
+    marginTop: 8,
+    fontSize: 15,
+    color: colors.ink2,
+    textAlign: 'center',
+    lineHeight: 22,
   },
-  doneBtn: {
-    marginTop: 40,
-    backgroundColor: colors.amber,
-    borderRadius: 12,
-    paddingVertical: 14,
-    paddingHorizontal: 48,
+  doneActions: {
+    marginTop: 24,
+    gap: 6,
   },
-  doneBtnText: {
-    fontFamily: fonts.serif,
-    fontSize: 16,
-    color: colors.paper,
+  errorIcon: {
+    alignSelf: 'center',
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: colors.dangerTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
   },
   errorText: {
+    marginTop: 8,
     fontSize: 15,
     color: colors.muted,
     textAlign: 'center',
-  },
-  closeLink: {
-    marginTop: 18,
-    padding: 8,
-  },
-  closeLinkText: {
-    fontSize: 15,
-    color: colors.muted,
+    lineHeight: 22,
   },
 });

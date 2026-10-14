@@ -7,6 +7,7 @@ import { colors } from '@/constants/theme';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { PerfumeRow } from '@/components/PerfumeRow';
+import { Button, IconButton } from '@/components/Button';
 import { EmptyView, ErrorView, ListSkeleton } from '@/components/StateViews';
 import { useToast } from '@/components/Toast';
 import type { PerfumeStatus, UserPerfume } from '@/types/api';
@@ -53,28 +54,35 @@ export default function MyPerfumes() {
     });
   }
 
-  function handleLongPress(item: UserPerfume) {
+  function openActions(item: UserPerfume) {
     const actions =
       item.status === 'tried'
         ? [
             { text: 'Re-rank', onPress: () => rerank(item) },
-            { text: 'Remove', style: 'destructive' as const, onPress: () => remove(item) },
+            { text: 'Remove from list', style: 'destructive' as const, onPress: () => remove(item) },
           ]
-        : [{ text: 'Remove from wants', style: 'destructive' as const, onPress: () => remove(item) }];
-    Alert.alert(item.perfume.name, undefined, [...actions, { text: 'Cancel', style: 'cancel' }]);
+        : [
+            { text: "I've tried it", onPress: () => rerank(item) },
+            { text: 'Remove from wants', style: 'destructive' as const, onPress: () => remove(item) },
+          ];
+    Alert.alert(item.perfume.name, item.perfume.house.name, [...actions, { text: 'Cancel', style: 'cancel' }]);
   }
+
+  const subtitle =
+    data == null ? undefined : status === 'tried' ? `${data.length} ranked` : `${data.length} to try`;
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader title="My Perfumes" subtitle="Long-press a perfume to re-rank or remove" />
-      <SegmentedControl
-        options={[
-          { value: 'tried', label: 'Tried' },
-          { value: 'want', label: 'Want' },
-        ]}
-        value={status}
-        onChange={setStatus}
-      />
+      <ScreenHeader title="My Perfumes" subtitle={subtitle ?? ' '}>
+        <SegmentedControl
+          options={[
+            { value: 'tried', label: 'Ranked' },
+            { value: 'want', label: 'Want to try' },
+          ]}
+          value={status}
+          onChange={setStatus}
+        />
+      </ScreenHeader>
       <View style={styles.list}>
         {isPending ? (
           <ListSkeleton withRank={status === 'tried'} />
@@ -82,12 +90,14 @@ export default function MyPerfumes() {
           <ErrorView message={error.message} onRetry={refetch} />
         ) : data.length === 0 ? (
           <EmptyView
+            icon={status === 'tried' ? 'podium-outline' : 'bookmark-outline'}
             title={status === 'tried' ? 'Nothing ranked yet' : 'No wants yet'}
             hint={
               status === 'tried'
-                ? 'Search for a perfume you know and mark it Tried.'
-                : 'Mark perfumes you want to try from their detail page.'
+                ? 'Find a perfume you know and tap “I’ve tried it”. A few quick comparisons slot it into your list.'
+                : 'Save perfumes you’re curious about from their page.'
             }
+            action={<Button label="Find a perfume" variant="secondary" size="md" icon="search" onPress={() => router.navigate('/')} />}
           />
         ) : (
           <FlatList
@@ -99,7 +109,10 @@ export default function MyPerfumes() {
                 rank={status === 'tried' ? (item.rank_position ?? undefined) : undefined}
                 score={status === 'tried' ? item.score : undefined}
                 onPress={() => router.push(`/perfume/${item.perfume.id}`)}
-                onLongPress={() => handleLongPress(item)}
+                onLongPress={() => openActions(item)}
+                trailing={
+                  <IconButton icon="ellipsis-horizontal" size={32} onPress={() => openActions(item)} accessibilityLabel="More actions" />
+                }
               />
             )}
             refreshing={isRefetching}
@@ -119,9 +132,9 @@ const styles = StyleSheet.create({
   },
   list: {
     flex: 1,
-    marginTop: 12,
   },
   listContent: {
+    paddingTop: 4,
     paddingBottom: 24,
   },
 });

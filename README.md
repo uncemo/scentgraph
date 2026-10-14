@@ -63,31 +63,31 @@ API and mobile app are filled in and gitignored.
 - The app's own sign-up flow has not been tested, because email confirmation is on in Supabase
   and the built-in mailer allows only a few emails per hour.
 
-## Where we left off (2026-10-11)
+## Where we left off (2026-10-14)
 
-**Done this session**
+**Done**
 
-- First simulator run. The app launches in Expo Go on an iPhone 17 Pro and the sign-in
-  screen renders. Expo had to run on port 8082 because another project held 8081.
-- Sign-in first failed because the free-tier Supabase project had been **paused for
-  inactivity** (hostname returned NXDOMAIN). Restored from the dashboard; email sign-in from
-  the simulator then worked.
-- Google sign-in added (code only, untested — see "Google sign-in setup" below).
-- Migration `supabase/migrations/0002_oauth_profile_fields.sql` applied.
+- One private GitHub repo (`uncemo/scentgraph_solo`); the public one is gone.
+- Google sign-in is fully configured on Google Cloud and Supabase (see "Google sign-in
+  setup" — all steps done). Only the in-simulator tap-through is still pending.
+- Username picker for OAuth users shipped (`app/choose-username.tsx`, `PATCH /me` with
+  `username`).
+- Local API now connects through the Supabase **session pooler** (IPv4). The direct DB host is
+  IPv6-only and fails to resolve on IPv4-only networks, which showed up as 500s on every
+  DB-backed endpoint.
 
 **Pick up here**
 
-1. If the project was paused again: dashboard → **Restore project**, wait until
-   `nslookup <ref>.supabase.co` resolves (ref is in `docs/private/notes.md`).
-2. Do the "Google sign-in setup" steps below.
-3. Start both halves and walk every screen:
+1. `nslookup <ref>.supabase.co` (free tier pauses after ~7 idle days; restore from the dashboard).
+2. Start both halves:
    ```bash
    cd apps/api && .venv/bin/uvicorn app.main:app --reload
    ```
    ```bash
    cd apps/mobile && npx expo start --port 8082   # then press i
    ```
-   sign-in (email and Google) → search → detail → tried/rank → my perfumes → profile/follow → feed.
+3. In the simulator: Profile → Sign out → **Continue with Google** → log in → pick a username
+   → walk search → detail → tried/rank → my perfumes → profile/follow → feed.
 4. Log anything broken in `docs/session-log.md`, fix it, then continue with "Needed updates".
 
 **Housekeeping reminder.** `apps/api/.env`, `apps/mobile/.env` and `docs/private/notes.md` exist
@@ -108,6 +108,12 @@ Expo Go without a native Google module. One-time setup:
 3. **Supabase** → Authentication → URL Configuration → **Redirect URLs** → add:
    - `exp://**` (Expo Go during development)
    - `scentgraph://**` (built app; matches `scheme` in `app.json`)
+
+   Supabase rejects redirect URLs whose host is an **IP address** (it silently falls back to
+   the Site URL), and Expo Go builds its redirect from the Mac's LAN IP. `lib/oauth.ts`
+   therefore rewrites `exp://<ip>:<port>/…` to `exp://localhost:<port>/…` before calling
+   Supabase; the iOS auth sheet matches on the scheme only, so this is safe. Don't "fix" it by
+   adding IP patterns to the allow list — they never match.
 4. Google users get a profile with username `user_<8 chars>` and their Google name as display
    name (after migration 0002). A "choose your username" step after first OAuth sign-in is a
    follow-up task.
@@ -134,7 +140,8 @@ In order of priority:
 5. **EAS build → TestFlight** (task 24d). Needs Apple Developer and Expo accounts.
 6. **Real mail provider** (task 24e). Re-enable email confirmation with Resend or Postmark
    before launch.
-7. **Username picker after Google sign-in.** OAuth users currently get `user_<8 chars>`.
+7. ~~**Username picker after Google sign-in.**~~ Done 2026-10-14: OAuth users are held on
+   `choose-username` until they replace the `user_<8 chars>` placeholder.
 8. **Catalogue growth** (see plan below). Schema additions needed on `perfumes`: `source`,
    `external_id`, `affiliate_url`, `verified`.
 9. **Keep docs current** (task 25). This README plus a session log.

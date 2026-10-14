@@ -2,6 +2,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import get_current_user
@@ -35,9 +36,22 @@ async def update_me(
     db: AsyncSession = Depends(get_db),
 ):
     profile = await _get_profile(db, user_id)
-    for field, value in body.model_dump(exclude_unset=True).items():
+    changes = body.model_dump(exclude_unset=True)
+    new_username = changes.get("username")
+    if new_username is not None and new_username != profile.username:
+        taken = await db.scalar(
+            select(Profile.id).where(Profile.username == new_username, Profile.id != user_id)
+        )
+        if taken is not None:
+            raise HTTPException(409, "That username is taken")
+    for field, value in changes.items():
         setattr(profile, field, value)
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError:
+        # Lost a race with another sign-up for the same username.
+        await db.rollback()
+        raise HTTPException(409, "That username is taken")
     return profile
 
 

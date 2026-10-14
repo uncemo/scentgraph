@@ -1,7 +1,8 @@
+import re
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 
 from app.schemas.perfumes import PerfumeOut
 
@@ -17,10 +18,30 @@ class ProfileOut(BaseModel):
     created_at: datetime
 
 
+USERNAME_RE = re.compile(r"^[a-z0-9_]{3,20}$")
+# Username assigned by the profile trigger to OAuth sign-ups (user_ + 8 hex chars of the id).
+PLACEHOLDER_USERNAME_RE = re.compile(r"^user_[0-9a-f]{8}$")
+
+
 class ProfileUpdate(BaseModel):
+    username: str | None = None
     display_name: str | None = None
     bio: str | None = None
     avatar_url: str | None = None
+
+    @field_validator("username")
+    @classmethod
+    def _check_username(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip().lower()
+        if not USERNAME_RE.fullmatch(value):
+            raise ValueError(
+                "Username must be 3-20 characters: lowercase letters, numbers, underscores."
+            )
+        if PLACEHOLDER_USERNAME_RE.fullmatch(value):
+            raise ValueError("Pick a username other than the default one.")
+        return value
 
 
 class UserPerfumeOut(BaseModel):

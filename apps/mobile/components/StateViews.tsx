@@ -1,7 +1,9 @@
 // Shared loading / empty / error views so every screen handles all three states.
-import { useEffect, useRef } from 'react';
-import { ActivityIndicator, Animated, Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, fonts } from '@/constants/theme';
+import { ReactNode, useEffect, useRef } from 'react';
+import { ActivityIndicator, Animated, StyleSheet, Text, View } from 'react-native';
+import { colors, fonts, radius } from '@/constants/theme';
+import { Icon, IconName } from '@/components/Icon';
+import { Button } from '@/components/Button';
 
 export function LoadingView() {
   return (
@@ -11,11 +13,33 @@ export function LoadingView() {
   );
 }
 
-export function EmptyView({ title, hint }: { title: string; hint?: string }) {
+function IconCircle({ name, tone = 'amber' }: { name: IconName; tone?: 'amber' | 'danger' }) {
+  const bg = tone === 'danger' ? colors.dangerTint : colors.amberTint;
+  const fg = tone === 'danger' ? colors.danger : colors.amber;
+  return (
+    <View style={[styles.iconCircle, { backgroundColor: bg }]}>
+      <Icon name={name} size={28} color={fg} />
+    </View>
+  );
+}
+
+export function EmptyView({
+  title,
+  hint,
+  icon = 'sparkles-outline',
+  action,
+}: {
+  title: string;
+  hint?: string;
+  icon?: IconName;
+  action?: ReactNode;
+}) {
   return (
     <View style={styles.container}>
+      <IconCircle name={icon} />
       <Text style={styles.title}>{title}</Text>
       {hint ? <Text style={styles.hint}>{hint}</Text> : null}
+      {action ? <View style={styles.action}>{action}</View> : null}
     </View>
   );
 }
@@ -23,12 +47,13 @@ export function EmptyView({ title, hint }: { title: string; hint?: string }) {
 export function ErrorView({ message, onRetry }: { message?: string; onRetry?: () => void }) {
   return (
     <View style={styles.container}>
+      <IconCircle name="cloud-offline-outline" tone="danger" />
       <Text style={styles.title}>Something went wrong</Text>
       {message ? <Text style={styles.hint}>{message}</Text> : null}
       {onRetry ? (
-        <Pressable onPress={onRetry} style={styles.retry}>
-          <Text style={styles.retryText}>Try again</Text>
-        </Pressable>
+        <View style={styles.action}>
+          <Button label="Try again" variant="secondary" size="md" icon="refresh" onPress={onRetry} />
+        </View>
       ) : null}
     </View>
   );
@@ -48,7 +73,7 @@ export function ListFooterLoading({ visible }: { visible: boolean }) {
 export function SkeletonBlock({
   width,
   height,
-  radius = 6,
+  radius: r = 6,
   style,
 }: {
   width: number | `${number}%`;
@@ -57,7 +82,9 @@ export function SkeletonBlock({
   style?: object;
 }) {
   const pulse = usePulse();
-  return <Animated.View style={[{ width, height, borderRadius: radius, backgroundColor: colors.hairline, opacity: pulse }, style]} />;
+  return (
+    <Animated.View style={[{ width, height, borderRadius: r, backgroundColor: colors.hairline, opacity: pulse }, style]} />
+  );
 }
 
 /** Skeleton that mirrors PerfumeRow so lists don't jump when data lands. */
@@ -66,11 +93,11 @@ export function ListSkeleton({ rows = 8, withRank = false }: { rows?: number; wi
     <View>
       {Array.from({ length: rows }, (_, i) => (
         <View key={i} style={styles.skeletonRow}>
-          {withRank ? <SkeletonBlock width={20} height={18} /> : null}
-          <SkeletonBlock width={40} height={40} radius={10} />
+          {withRank ? <SkeletonBlock width={28} height={28} radius={14} /> : null}
+          <SkeletonBlock width={44} height={57} radius={10} />
           <View style={styles.skeletonInfo}>
             <SkeletonBlock width={`${55 + ((i * 17) % 30)}%`} height={16} />
-            <SkeletonBlock width={`${30 + ((i * 11) % 20)}%`} height={12} style={{ marginTop: 6 }} />
+            <SkeletonBlock width={`${30 + ((i * 11) % 20)}%`} height={12} style={{ marginTop: 8 }} />
           </View>
         </View>
       ))}
@@ -84,7 +111,7 @@ export function FeedSkeleton({ cards = 5 }: { cards?: number }) {
     <View style={styles.feedSkeleton}>
       {Array.from({ length: cards }, (_, i) => (
         <View key={i} style={styles.skeletonCard}>
-          <SkeletonBlock width={40} height={40} radius={10} />
+          <SkeletonBlock width={40} height={40} radius={20} />
           <View style={styles.skeletonInfo}>
             <SkeletonBlock width={`${70 + ((i * 13) % 25)}%`} height={15} />
             <SkeletonBlock width="40%" height={12} style={{ marginTop: 8 }} />
@@ -116,11 +143,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 32,
+    paddingBottom: 64,
     gap: 8,
+  },
+  iconCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 8,
   },
   title: {
     fontFamily: fonts.serif,
-    fontSize: 18,
+    fontSize: 20,
     color: colors.ink,
     textAlign: 'center',
   },
@@ -129,19 +165,10 @@ const styles = StyleSheet.create({
     color: colors.muted,
     textAlign: 'center',
     lineHeight: 20,
+    maxWidth: 280,
   },
-  retry: {
+  action: {
     marginTop: 12,
-    borderWidth: 1.5,
-    borderColor: colors.amber,
-    borderRadius: 10,
-    paddingVertical: 10,
-    paddingHorizontal: 24,
-  },
-  retryText: {
-    fontFamily: fonts.serif,
-    color: colors.amber,
-    fontSize: 14,
   },
   footer: {
     paddingVertical: 20,
@@ -151,10 +178,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
-    paddingVertical: 12,
+    paddingVertical: 10,
     paddingHorizontal: 20,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.hairline,
   },
   skeletonInfo: {
     flex: 1,
@@ -169,7 +194,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.hairline,
-    borderRadius: 16,
+    borderRadius: radius.l,
     padding: 16,
   },
 });

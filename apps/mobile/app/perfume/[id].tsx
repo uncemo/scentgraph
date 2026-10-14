@@ -1,28 +1,34 @@
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import * as Haptics from 'expo-haptics';
 import { addMyPerfume, getPerfume, ApiError } from '@/lib/api';
-import { colors, fonts } from '@/constants/theme';
+import { colors, fonts, radius, shadow } from '@/constants/theme';
 import { Bottle } from '@/components/Bottle';
 import { Meniscus } from '@/components/Meniscus';
-import { NotePill } from '@/components/NotePill';
+import { Chip } from '@/components/Chip';
+import { Button, IconButton } from '@/components/Button';
 import { ErrorView, LoadingView } from '@/components/StateViews';
 import { useToast } from '@/components/Toast';
 import type { Note } from '@/types/api';
 
-function NoteGroup({ title, notes }: { title: string; notes: Note[] }) {
+function NoteRow({ title, notes }: { title: string; notes: Note[] }) {
   if (notes.length === 0) return null;
   return (
-    <View style={styles.noteGroup}>
-      <Text style={styles.noteGroupTitle}>{title}</Text>
+    <View style={styles.noteRow}>
+      <Text style={styles.noteRowTitle}>{title}</Text>
       <View style={styles.pills}>
         {notes.map((n) => (
-          <NotePill key={n.id} label={n.name} />
+          <Chip key={n.id} label={n.name} family={n.family} />
         ))}
       </View>
     </View>
   );
+}
+
+function capitalize(s: string) {
+  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 export default function PerfumeDetail() {
@@ -43,67 +49,88 @@ export default function PerfumeDetail() {
       queryClient.invalidateQueries({ queryKey: ['myPerfumes'] });
       queryClient.invalidateQueries({ queryKey: ['feed'] });
       queryClient.invalidateQueries({ queryKey: ['me'] });
-      toast.success('Added to your want list');
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      toast.success('Saved to your want list');
     },
     onError: (e) => {
       // 409 = already tried or wanted; that's not a failure worth a red toast.
       if (e instanceof ApiError && e.status === 409) return;
-      toast.error(`Could not add: ${e.message}`, { action: { label: 'Retry', onPress: () => wantMutation.mutate() } });
+      toast.error(`Could not save: ${e.message}`, { action: { label: 'Retry', onPress: () => wantMutation.mutate() } });
     },
   });
 
   if (isPending) return <LoadingView />;
   if (isError) return <ErrorView message={error.message} onRetry={refetch} />;
 
-  const meta = [data.house.name, data.concentration, data.year ? String(data.year) : null]
-    .filter(Boolean)
-    .join(' · ');
-
   const alreadyListed = wantMutation.error instanceof ApiError && wantMutation.error.status === 409;
   const wantDone = wantMutation.isSuccess || alreadyListed;
+  const totalNotes = data.notes.top.length + data.notes.heart.length + data.notes.base.length;
+  const tried = data.stats.tried_count;
 
   return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + 16 }]}
-      refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={colors.amber} />}
-    >
-      <Pressable onPress={() => router.back()} hitSlop={12}>
-        <Text style={styles.back}>← Back</Text>
-      </Pressable>
+    <View style={styles.screen}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 40 }]}
+        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={colors.amber} />}
+      >
+        <View style={styles.topBar}>
+          <IconButton icon="chevron-back" tone="card" onPress={() => router.back()} accessibilityLabel="Back" />
+        </View>
 
-      <View style={styles.hero}>
-        <Bottle houseName={data.house.name} size={88} />
-        <Text style={styles.name}>{data.name}</Text>
-        <Text style={styles.meta}>{meta}</Text>
-      </View>
+        <View style={styles.hero}>
+          <View style={styles.heroGlow} />
+          <Bottle houseName={data.house.name} size={104} />
+          <Text style={styles.name}>{data.name}</Text>
+          <Text style={styles.house}>{data.house.name}</Text>
+          <View style={styles.metaChips}>
+            {data.year ? <Chip label={String(data.year)} icon="calendar-outline" size="sm" /> : null}
+            {data.concentration ? <Chip label={data.concentration} icon="water-outline" size="sm" /> : null}
+            {data.gender ? <Chip label={capitalize(data.gender)} size="sm" /> : null}
+          </View>
+        </View>
 
-      <View style={styles.statsRow}>
-        <Meniscus score={data.stats.avg_score} label={`${data.stats.tried_count} tried`} />
-      </View>
+        <View style={styles.statsCard}>
+          <Meniscus score={data.stats.avg_score} size={72} />
+          <View style={styles.statsText}>
+            <Text style={styles.statsTitle}>{data.stats.avg_score == null ? 'No score yet' : 'Community score'}</Text>
+            <Text style={styles.statsHint}>
+              {tried === 0 ? 'Be the first to rank it.' : `${tried} ${tried === 1 ? 'person has' : 'people have'} ranked it.`}
+            </Text>
+          </View>
+        </View>
 
-      <View style={styles.actions}>
-        <Pressable
-          style={({ pressed }) => [styles.primaryBtn, pressed && styles.dim]}
-          onPress={() => router.push({ pathname: '/rank', params: { perfumeId: data.id, perfumeName: data.name } })}
-        >
-          <Text style={styles.primaryBtnText}>Tried it</Text>
-        </Pressable>
-        <Pressable
-          style={({ pressed }) => [styles.secondaryBtn, (pressed || wantMutation.isPending) && styles.dim]}
-          disabled={wantMutation.isPending || wantDone}
-          onPress={() => wantMutation.mutate()}
-        >
-          <Text style={styles.secondaryBtnText}>
-            {wantMutation.isPending ? 'Adding…' : alreadyListed ? 'Already in your list ✓' : wantMutation.isSuccess ? 'On your want list ✓' : 'Want to try'}
-          </Text>
-        </Pressable>
-      </View>
+        <View style={styles.actions}>
+          <Button
+            label="I've tried it"
+            icon="checkmark-circle-outline"
+            onPress={() => router.push({ pathname: '/rank', params: { perfumeId: data.id, perfumeName: data.name } })}
+            style={styles.flex}
+          />
+          <Button
+            label={wantMutation.isPending ? 'Saving' : wantDone ? 'On your list' : 'Want to try'}
+            icon={wantDone ? 'bookmark' : 'bookmark-outline'}
+            variant="secondary"
+            loading={wantMutation.isPending}
+            disabled={wantDone}
+            onPress={() => wantMutation.mutate()}
+            style={styles.flex}
+          />
+        </View>
 
-      <NoteGroup title="Top notes" notes={data.notes.top} />
-      <NoteGroup title="Heart notes" notes={data.notes.heart} />
-      <NoteGroup title="Base notes" notes={data.notes.base} />
-    </ScrollView>
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Notes</Text>
+          {totalNotes === 0 ? (
+            <Text style={styles.sectionEmpty}>No notes listed yet.</Text>
+          ) : (
+            <View style={styles.notes}>
+              <NoteRow title="Top" notes={data.notes.top} />
+              <NoteRow title="Heart" notes={data.notes.heart} />
+              <NoteRow title="Base" notes={data.notes.base} />
+            </View>
+          )}
+        </View>
+      </ScrollView>
+    </View>
   );
 }
 
@@ -113,74 +140,108 @@ const styles = StyleSheet.create({
     backgroundColor: colors.paper,
   },
   content: {
-    paddingHorizontal: 24,
-    paddingBottom: 48,
+    paddingHorizontal: 20,
   },
-  back: {
-    color: colors.amber,
-    fontSize: 16,
-    marginBottom: 20,
+  topBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
   hero: {
     alignItems: 'center',
+    marginTop: 12,
     gap: 6,
+  },
+  heroGlow: {
+    position: 'absolute',
+    top: 10,
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    backgroundColor: colors.amberSoft,
+    opacity: 0.5,
   },
   name: {
     fontFamily: fonts.serifBold,
-    fontSize: 28,
+    fontSize: 30,
+    lineHeight: 36,
     color: colors.ink,
     textAlign: 'center',
-    marginTop: 14,
+    marginTop: 18,
+    letterSpacing: -0.4,
+    paddingHorizontal: 12,
   },
-  meta: {
-    fontSize: 15,
-    color: colors.muted,
-  },
-  statsRow: {
-    alignItems: 'center',
-    marginTop: 24,
-  },
-  actions: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 28,
-  },
-  primaryBtn: {
-    flex: 1,
-    backgroundColor: colors.amber,
-    borderRadius: 12,
-    paddingVertical: 15,
-    alignItems: 'center',
-  },
-  primaryBtnText: {
-    fontFamily: fonts.serif,
-    fontSize: 16,
-    color: colors.paper,
-  },
-  secondaryBtn: {
-    flex: 1,
-    borderWidth: 1.5,
-    borderColor: colors.amber,
-    borderRadius: 12,
-    paddingVertical: 15,
-    alignItems: 'center',
-  },
-  secondaryBtnText: {
+  house: {
     fontFamily: fonts.serif,
     fontSize: 16,
     color: colors.amber,
   },
-  dim: {
-    opacity: 0.6,
+  metaChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: 8,
   },
-  noteGroup: {
+  statsCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 18,
+    marginTop: 28,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.hairline,
+    borderRadius: radius.l,
+    padding: 16,
+    ...shadow.card,
+  },
+  statsText: {
+    flex: 1,
+  },
+  statsTitle: {
+    fontFamily: fonts.serif,
+    fontSize: 17,
+    color: colors.ink,
+  },
+  statsHint: {
+    marginTop: 4,
+    fontSize: 14,
+    color: colors.muted,
+    lineHeight: 20,
+  },
+  actions: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 16,
+  },
+  flex: {
+    flex: 1,
+  },
+  section: {
     marginTop: 32,
   },
-  noteGroupTitle: {
+  sectionTitle: {
     fontFamily: fonts.serif,
-    fontSize: 18,
+    fontSize: 20,
     color: colors.ink,
-    marginBottom: 12,
+    marginBottom: 14,
+  },
+  sectionEmpty: {
+    fontSize: 14,
+    color: colors.muted,
+  },
+  notes: {
+    gap: 16,
+  },
+  noteRow: {
+    gap: 8,
+  },
+  noteRowTitle: {
+    fontSize: 12,
+    fontWeight: '600',
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    color: colors.muted,
   },
   pills: {
     flexDirection: 'row',

@@ -35,5 +35,8 @@
 - [ ] 24c. Mobile: `eas.json` dev/prod profiles pointing at local vs hosted API
 - [ ] 24d. EAS build → TestFlight (needs Apple Developer + Expo accounts)
 - [ ] 24e. Re-enable email confirmation with a real mail provider (Resend/Postmark) before launch
-- [ ] 24f. Google sign-in: code done 2026-10-11, migration 0002 applied 2026-10-12; configure provider, test in simulator
+- [ ] 24f. Google sign-in: code done 2026-10-11, migration 0002 applied 2026-10-12, Google provider + redirect URLs configured 2026-10-13; **remaining: tap through once in the simulator**
+- [x] 26. Username picker after Google sign-in (`choose-username` screen, `PATCH /me` accepts `username`) — 2026-10-14
+- [x] 27. UI overhaul: design tokens, SVG bottles, icons, rebuilt every screen — 2026-10-14
+- [x] 28. Fix feed (`items`) and profile (`top`) schema mismatches that crashed those screens — 2026-10-14
 - [ ] 25. Keep docs updated (ongoing — README + docs/session-log.md)

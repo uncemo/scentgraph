@@ -1,0 +1,88 @@
+// Shown once after an OAuth sign-up: the profile trigger gave the account a placeholder
+// username (user_xxxxxxxx), and the root AuthGate keeps routing here until it's replaced.
+import { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { ApiError, updateMe } from '@/lib/api';
+import { useSession } from '@/lib/session';
+import { normalizeUsername, suggestUsername, usernameProblem } from '@/lib/username';
+import { AuthScreen, Field, FormError, PrimaryButton } from '@/components/AuthForm';
+import { colors, fonts } from '@/constants/theme';
+
+export default function ChooseUsername() {
+  const { session } = useSession();
+  const queryClient = useQueryClient();
+  const meta = session?.user.user_metadata ?? {};
+  const [username, setUsername] = useState(() =>
+    suggestUsername([meta.preferred_username, meta.full_name, meta.name, session?.user.email])
+  );
+  const [error, setError] = useState<string | null>(null);
+
+  const save = useMutation({
+    mutationFn: (value: string) => updateMe({ username: value }),
+    onSuccess: () => {
+      // The AuthGate watches ['me']; once the username is no longer a placeholder it
+      // routes to the tabs.
+      queryClient.invalidateQueries({ queryKey: ['me'] });
+    },
+    onError: (err) => {
+      setError(err instanceof ApiError && err.status === 409 ? 'That username is taken.' : err.message);
+    },
+  });
+
+  function submit() {
+    setError(null);
+    const clean = normalizeUsername(username);
+    const problem = usernameProblem(clean);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    save.mutate(clean);
+  }
+
+  const preview = normalizeUsername(username);
+
+  return (
+    <AuthScreen title="Pick a username" subtitle="This is how people find and follow you. You can change it later from your profile.">
+      <Field
+        icon="at-outline"
+        placeholder="Username"
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoFocus
+        value={username}
+        onChangeText={setUsername}
+        onSubmitEditing={submit}
+        returnKeyType="done"
+        hint="3–20 characters: lowercase letters, numbers, underscores."
+      />
+      {preview ? (
+        <View style={styles.preview}>
+          <Text style={styles.previewLabel}>Your profile</Text>
+          <Text style={styles.previewHandle}>@{preview}</Text>
+        </View>
+      ) : null}
+      <FormError message={error} />
+      <PrimaryButton label="Continue" onPress={submit} loading={save.isPending} disabled={!username} />
+    </AuthScreen>
+  );
+}
+
+const styles = StyleSheet.create({
+  preview: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    paddingHorizontal: 4,
+  },
+  previewLabel: {
+    fontSize: 13,
+    color: colors.muted,
+  },
+  previewHandle: {
+    fontFamily: fonts.serif,
+    fontSize: 16,
+    color: colors.amber,
+  },
+});

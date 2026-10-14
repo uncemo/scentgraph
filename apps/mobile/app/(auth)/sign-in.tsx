@@ -4,7 +4,7 @@ import { Link } from 'expo-router';
 import { supabase } from '@/lib/supabase';
 import { signInWithGoogle } from '@/lib/oauth';
 import { AuthScreen, Field, FormError, GoogleButton, OrDivider, PrimaryButton } from '@/components/AuthForm';
-import { colors } from '@/constants/theme';
+import { colors, fonts } from '@/constants/theme';
 
 export default function SignIn() {
   const [email, setEmail] = useState('');
@@ -32,47 +32,56 @@ export default function SignIn() {
   }
 
   return (
-    <AuthScreen title="Welcome back" subtitle="Sign in to keep ranking.">
+    <AuthScreen
+      title="Welcome back"
+      subtitle="Sign in to keep ranking."
+      footer={
+        <Link href="/sign-up" asChild>
+          <Pressable hitSlop={8}>
+            <Text style={styles.switchText}>
+              New here? <Text style={styles.switchAccent}>Create an account</Text>
+            </Text>
+          </Pressable>
+        </Link>
+      }
+    >
       <Field
+        icon="mail-outline"
         placeholder="Email"
         autoCapitalize="none"
         keyboardType="email-address"
         autoComplete="email"
+        textContentType="emailAddress"
         value={email}
         onChangeText={setEmail}
+        returnKeyType="next"
       />
       <Field
+        icon="lock-closed-outline"
         placeholder="Password"
         secureTextEntry
         autoComplete="password"
+        textContentType="password"
         value={password}
         onChangeText={setPassword}
+        returnKeyType="go"
+        onSubmitEditing={handleSignIn}
       />
       <FormError message={error} />
-      <PrimaryButton label={busy ? 'Signing in…' : 'Sign in'} onPress={handleSignIn} disabled={busy || !email || !password} />
+      <PrimaryButton label="Sign in" onPress={handleSignIn} loading={busy} disabled={!email || !password || googleBusy} />
       <OrDivider />
-      <GoogleButton label={googleBusy ? 'Opening Google…' : 'Continue with Google'} onPress={handleGoogle} disabled={busy || googleBusy} />
-      <Link href="/sign-up" asChild>
-        <Pressable style={styles.switch}>
-          <Text style={styles.switchText}>
-            New here? <Text style={styles.switchAccent}>Create an account</Text>
-          </Text>
-        </Pressable>
-      </Link>
+      <GoogleButton label="Continue with Google" onPress={handleGoogle} loading={googleBusy} disabled={busy} />
     </AuthScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  switch: {
-    marginTop: 20,
-    alignItems: 'center',
-  },
   switchText: {
-    fontSize: 14,
+    fontSize: 15,
     color: colors.muted,
   },
   switchAccent: {
+    fontFamily: fonts.serif,
     color: colors.amber,
   },
 });

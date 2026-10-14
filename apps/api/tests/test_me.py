@@ -49,3 +49,28 @@ async def test_update_profile_and_want_flow(client, seeded):
     assert resp.status_code == 204
     resp = await client.get("/v1/me/perfumes", params={"status": "want"})
     assert resp.json() == []
+
+
+async def test_change_username(client, seeded):
+    resp = await client.patch("/v1/me", json={"username": "  Doruk_2  "})
+    assert resp.status_code == 200
+    assert resp.json()["username"] == "doruk_2"
+
+    resp = await client.get("/v1/me")
+    assert resp.json()["username"] == "doruk_2"
+
+    # Setting it to the current value is a no-op, not a conflict
+    resp = await client.patch("/v1/me", json={"username": "doruk_2"})
+    assert resp.status_code == 200
+
+
+async def test_change_username_rejects_taken_and_invalid(client, seeded):
+    resp = await client.patch("/v1/me", json={"username": "friend"})
+    assert resp.status_code == 409
+
+    for bad in ["ab", "has space", "Üml", "a" * 21, "user_0123abcd"]:
+        resp = await client.patch("/v1/me", json={"username": bad})
+        assert resp.status_code == 422, bad
+
+    resp = await client.get("/v1/me")
+    assert resp.json()["username"] == "doruk"

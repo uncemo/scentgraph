@@ -1,25 +1,6 @@
-import { StyleSheet, Text, View } from 'react-native';
-import { colors } from '@/constants/theme';
+import { Chip } from '@/components/Chip';
 
-export function NotePill({ label }: { label: string }) {
-  return (
-    <View style={styles.pill}>
-      <Text style={styles.text}>{label}</Text>
-    </View>
-  );
+/** A perfume note, tinted by its olfactive family. */
+export function NotePill({ label, family }: { label: string; family?: string | null }) {
+  return <Chip label={label} family={family ?? null} />;
 }
-
-const styles = StyleSheet.create({
-  pill: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.hairline,
-    backgroundColor: colors.card,
-  },
-  text: {
-    fontSize: 13,
-    color: colors.ink,
-  },
-});

@@ -11,10 +11,24 @@ WebBrowser.maybeCompleteAuthSession();
 
 export type OAuthResult = { ok: true } | { ok: false; error: string } | { ok: false; cancelled: true };
 
+/**
+ * Where Supabase should send the browser after Google.
+ * - Built app: scentgraph://auth/callback
+ * - Expo Go:   exp://<host>:<port>/--/auth/callback
+ * Supabase silently rejects redirect URLs whose host is an IP address (it falls back to the
+ * project's Site URL, which is how the auth sheet ended up on "localhost:3000"). Expo Go uses the
+ * Mac's LAN IP, so swap it for "localhost": the iOS auth sheet matches the returned URL on its
+ * scheme only, so the host never has to be reachable for the code to come back to us.
+ * Both patterns must be in Supabase → Authentication → URL Configuration → Redirect URLs
+ * (`exp://**` and `scentgraph://**`).
+ */
+export function oauthRedirectUri(): string {
+  const url = Linking.createURL('/auth/callback');
+  return url.replace(/^exp:\/\/\d{1,3}(?:\.\d{1,3}){3}(:\d+)?/, (_m, port: string | undefined) => `exp://localhost${port ?? ''}`);
+}
+
 export async function signInWithGoogle(): Promise<OAuthResult> {
-  // exp://.../--/auth/callback in Expo Go, scentgraph://auth/callback in a build.
-  // Both must be in Supabase → Authentication → URL Configuration → Redirect URLs.
-  const redirectTo = Linking.createURL('/auth/callback');
+  const redirectTo = oauthRedirectUri();
 
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
