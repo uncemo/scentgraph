@@ -68,6 +68,10 @@ the code and git history don't already say.
   variables and running the deploy were blocked by the agent's safety checks (secret store
   write / production deploy), so those two commands are left for Doruk — see README "Deploy".
 - Supabase allow list cleaned: only `exp://**` and `scentgraph://**` remain.
+- Railway deploy pre-flight (no Docker locally): `pip install .` into a clean venv, import, and
+  a boot with the exact production variables from README (ENVIRONMENT, DATABASE_URL pooler,
+  SUPABASE_URL, empty CORS_ORIGINS) → `/health` reports production and `/v1/perfumes` hits the DB.
+  Only `railway variables` + `railway up` remain, and those need Doruk's hands.
 
 **Next**
 1. Simulator: sign out (Profile tab), **Continue with Google**, log in → should land on
