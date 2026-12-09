@@ -3,6 +3,16 @@
 Short notes per working session. Newest first. Anything a future session needs to know that
 the code and git history don't already say.
 
+## 2026-12-09 (night) — lead (catalogue facts-only)
+
+- Owner chose "option 1" for the data question: keep facts, drop third-party prose and photos.
+  `build_catalogue.py` now emits `description`/`image_url` as null unless
+  `--include-prose-and-images`; `UPDATE perfumes SET description=null, image_url=null` run on
+  Supabase and local (57,255 rows each); JSONL + stats rewritten. App falls back to its SVG
+  bottles (PerfumeImage) and featured-list tiles to the tinted card. Settings → "Catalogue data"
+  text corrected (it had claimed "licensed retailer feeds") and now points at GitHub issues for
+  data reports.
+
 ## 2026-12-09 (night) — lead (Railway deploy)
 
 - Set the production variables on Railway service `api` from the local `.env` (ENVIRONMENT,

@@ -17,8 +17,10 @@ friends' scores, featured lists, a leaderboard and a feed round it out.
 **Status (December 2026):** feature-complete for a private beta. API deployed on Railway, mobile
 app runs in Expo development builds; not yet on TestFlight. Code is MIT-licensed (see `LICENSE`).
 The catalogue data is **not** in this repo and **not** covered by the licence: it is built by
-`apps/api/scripts/build_catalogue.py` from a third-party Fragrantica-derived dump whose terms are
-unclear (see `data/catalogue/README.md`) — review before any public launch. Private details
+`apps/api/scripts/build_catalogue.py` from the Decant project's Fragrantica-derived dump and is
+**facts only** (names, houses, years, notes, accords, aggregate ratings). Descriptions and photos
+are not redistributed; the app draws its own bottle illustrations. Provenance and caveats in
+`data/catalogue/README.md`; data issues → GitHub issues. Private details
 (Supabase project, test accounts) live in the gitignored `docs/private/notes.md`, and real
 credentials only in gitignored `.env` files.
 
@@ -106,7 +108,6 @@ API and mobile app are filled in and gitignored.
 
 1. ~~Railway deploy~~ done 2026-12-09 — API live at `https://api-production-f2bb0.up.railway.app`.
 2. Real device: Continue with Google, haptics, keyboard, pull-to-refresh (VERIFY.md ◻ items).
-3. Catalogue licensing decision before any public launch (task-board 37).
 4. Sign in with Apple: install the latest EAS development build on the simulator
    (`eas build:run -p ios --latest`), sign the simulator into an Apple ID, tap *Sign in with
    Apple*. For devices/TestFlight, enable the capability on the App ID first (see below).
@@ -118,8 +119,9 @@ API and mobile app are filled in and gitignored.
 - **Catalogue: 57,262 perfumes / 3,889 houses / 1,668 notes / 503k note links** imported into
   Supabase. Built by `apps/api/scripts/build_catalogue.py` from the Decant project's public
   Fragrantica-derived dump (provenance + caveats in `data/catalogue/README.md`; the JSONL is
-  gitignored, regenerate with the command there). **Licensing is not formally stated** — review
-  before a public launch (descriptions are Fragrantica copy, images hotlink their CDN).
+  gitignored, regenerate with the command there). **2026-12-09 (night): catalogue reduced to facts
+  only** — descriptions and image URLs nulled in Supabase, local Postgres and the JSONL; the build
+  script drops them by default (`--include-prose-and-images` opt-in).
 - **API v2** (`supabase/migrations/0003_catalogue.sql`, applied): paged `/perfumes` with trigram
   search + filters (house, note, accord, gender, concentration, year) + sorts, `/perfumes/{id}`
   with stats/similar/me, `/houses`, `/houses/{slug}`, `/notes`, `/discover` (cached), `/users?q`

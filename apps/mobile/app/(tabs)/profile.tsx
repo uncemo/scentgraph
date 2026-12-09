@@ -209,7 +209,7 @@ export default function ProfileTab() {
         <SettingsRow icon="contrast-outline" title="Appearance" detail={`Follows your system setting (${t.isDark ? 'dark' : 'light'} now)`} />
         <SettingsRow icon="person-outline" title="Account" detail={`Signed in as @${username}`} />
         <SettingsRow icon="information-circle-outline" title="Version" detail={`ScentGraph ${version}`} />
-        <SettingsRow icon="library-outline" title="Catalogue data" detail="Perfume names, notes and images come from licensed retailer feeds and public sources; community ratings are aggregated. Rankings and comparisons are yours." />
+        <SettingsRow icon="library-outline" title="Catalogue data" detail="Perfume facts (names, houses, years, notes, accords, community ratings) are compiled from public sources, including the Decant project's open dataset. No third-party descriptions or photos are redistributed; the bottles are our own illustrations. Rankings and comparisons are yours. Report a data issue: github.com/uncemo/scentgraph/issues" />
         <View style={styles.signOut}>
           <PillButton label="Sign out" icon="log-out-outline" variant="danger" fullWidth size="lg" loading={signingOut} onPress={signOut} />
         </View>

@@ -218,7 +218,7 @@ def jsonl(path: Path, rows) -> int:
 
 # --------------------------------------------------------------------------- main
 
-def build(raw_dir: Path, out_dir: Path) -> dict:
+def build(raw_dir: Path, out_dir: Path, include_prose_and_images: bool = False) -> dict:
     hot = ro_connect(raw_dir / "perfumes.db")
     cold = ro_connect(raw_dir / "perfumes_cold.db")
     stats: dict = {"source_rows": {}}
@@ -346,8 +346,10 @@ def build(raw_dir: Path, out_dir: Path) -> dict:
             "year": p["year"],
             "concentration": concentration_from_name(p["name"]),
             "gender": p["gender"],
-            "image_url": f"https://fimgs.net/mdimg/perfume/375x500.{p['id']}.jpg",
-            "description": descriptions.get(p["id"]),
+            # Facts only by default: Fragrantica's prose and photos are their creative work and
+            # are not redistributed; the app draws its own bottle illustrations instead.
+            "image_url": f"https://fimgs.net/mdimg/perfume/375x500.{p['id']}.jpg" if include_prose_and_images else None,
+            "description": descriptions.get(p["id"]) if include_prose_and_images else None,
             "accords": accords_by_pid.get(p["id"]) or None,
             "rating": p["rating"],
             "rating_count": p["rating_count"],
@@ -415,6 +417,11 @@ def main() -> None:
     ap.add_argument("--raw-dir", required=True, type=Path, help="directory holding perfumes.db(.gz) and perfumes_cold.db(.gz)")
     ap.add_argument("--out", type=Path, default=Path(__file__).resolve().parents[3] / "data" / "catalogue")
     ap.add_argument("--download", action="store_true", help="fetch the raw .db.gz files into --raw-dir if missing")
+    ap.add_argument(
+        "--include-prose-and-images",
+        action="store_true",
+        help="also emit Fragrantica descriptions and fimgs.net image URLs (NOT for public builds; default: facts only)",
+    )
     args = ap.parse_args()
 
     if args.download:
@@ -429,7 +436,7 @@ def main() -> None:
             else:
                 sys.exit(f"missing {db} (use --download)")
 
-    stats = build(args.raw_dir, args.out)
+    stats = build(args.raw_dir, args.out, args.include_prose_and_images)
     print(json.dumps({k: stats[k] for k in ("counts", "coverage_pct", "vocab", "seed")}, indent=2, ensure_ascii=False))
     print(f"renamed to disambiguate: {stats['perfumes_renamed_to_disambiguate']}, dropped duplicates: {stats['perfumes_dropped_as_duplicates']}")
 
