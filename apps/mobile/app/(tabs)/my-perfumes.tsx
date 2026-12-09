@@ -22,6 +22,7 @@ export default function MyPerfumes() {
   const toast = useToast();
   const [status, setStatus] = useState<PerfumeStatus>('tried');
   const [actionsFor, setActionsFor] = useState<UserPerfume | null>(null);
+  const [removeFor, setRemoveFor] = useState<UserPerfume | null>(null);
   const [reviewFor, setReviewFor] = useState<UserPerfume | null>(null);
 
   const tried = useQuery({ queryKey: ['myPerfumes', 'tried'], queryFn: () => getMyPerfumes('tried') });
@@ -172,15 +173,22 @@ export default function MyPerfumes() {
                 { label: actionsFor.review ? 'Edit review' : 'Add review', icon: 'create-outline', onPress: () => setReviewFor(actionsFor) },
                 { label: 'Re-rank', icon: 'repeat-outline', onPress: () => rank(actionsFor) },
                 { label: 'Move to want list', icon: 'bookmark-outline', onPress: () => toWant(actionsFor) },
-                { label: 'Remove from list', icon: 'trash-outline', destructive: true, onPress: () => remove(actionsFor) },
+                { label: 'Remove from list', icon: 'trash-outline', destructive: true, onPress: () => setRemoveFor(actionsFor) },
               ]
             : actionsFor
               ? [
                   { label: 'Rank it', icon: 'podium-outline', onPress: () => rank(actionsFor) },
-                  { label: 'Remove from wants', icon: 'trash-outline', destructive: true, onPress: () => remove(actionsFor) },
+                  { label: 'Remove from wants', icon: 'trash-outline', destructive: true, onPress: () => setRemoveFor(actionsFor) },
                 ]
               : []
         }
+      />
+      <ActionSheet
+        visible={!!removeFor}
+        onClose={() => setRemoveFor(null)}
+        title={removeFor?.status === 'tried' ? 'Remove from your list?' : 'Remove from wants?'}
+        subtitle={removeFor?.status === 'tried' ? `${removeFor.perfume.name}'s rank and review are deleted. Your comparisons stay.` : removeFor?.perfume.name}
+        actions={[{ label: 'Remove', icon: 'trash-outline', destructive: true, onPress: () => removeFor && remove(removeFor) }]}
       />
       <ReviewSheet visible={!!reviewFor} onClose={() => setReviewFor(null)} perfume={reviewFor?.perfume ?? null} initial={reviewFor?.review} />
     </View>

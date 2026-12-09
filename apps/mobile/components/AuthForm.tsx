@@ -178,7 +178,7 @@ export function FormNotice({ message }: { message: string | null }) {
 }
 
 const useStyles = makeStyles((t) => ({
-  flex: { flex: 1, backgroundColor: t.colors.paper },
+  flex: { flex: 1, backgroundColor: t.colors.paper, overflow: 'hidden' },
   blobA: {
     position: 'absolute',
     top: -120,
