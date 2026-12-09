@@ -1,10 +1,14 @@
 import { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, fonts, radius } from '@/constants/theme';
+import { Pressable, Text, View } from 'react-native';
+import { makeStyles, useTheme } from '@/lib/theme';
 import type { Perfume } from '@/types/api';
-import { Bottle } from '@/components/Bottle';
+import { PerfumeImage } from '@/components/PerfumeImage';
 import { Icon } from '@/components/Icon';
-import { ScorePill } from '@/components/Chip';
+import { RatingPill, ScorePill } from '@/components/Chip';
+import { perfumeMeta } from '@/lib/format';
+
+/** Fixed row height so FlatList can use getItemLayout. */
+export const PERFUME_ROW_HEIGHT = 78;
 
 interface PerfumeRowProps {
   perfume: Perfume;
@@ -19,30 +23,38 @@ interface PerfumeRowProps {
   trailing?: ReactNode;
   /** Show a chevron on the right when there is nothing else there. */
   chevron?: boolean;
+  /** Show the catalogue rating pill on the right (search results). */
+  showRating?: boolean;
+  /** Second line under the meta: accords or a review snippet. */
+  detail?: string | null;
 }
 
-function RankBadge({ rank }: { rank: number }) {
+export function RankBadge({ rank, size = 28 }: { rank: number; size?: number }) {
+  const styles = useStyles();
   const podium = rank <= 3;
   return (
-    <View style={[styles.rank, podium && styles.rankPodium]}>
-      <Text style={[styles.rankText, podium && styles.rankTextPodium]}>{rank}</Text>
+    <View style={[styles.rank, podium && styles.rankPodium, { width: size, height: size, borderRadius: size / 2 }]} accessibilityLabel={`Rank ${rank}`}>
+      <Text style={[styles.rankText, podium && styles.rankTextPodium, rank >= 100 && { fontSize: 11 }]}>{rank}</Text>
     </View>
   );
 }
 
-export function PerfumeRow({ perfume, onPress, onLongPress, rank, score, subtitle, trailing, chevron = true }: PerfumeRowProps) {
-  const meta =
-    subtitle ??
-    [perfume.house.name, perfume.year ? String(perfume.year) : null, perfume.concentration].filter(Boolean).join(' · ');
+export function PerfumeRow({ perfume, onPress, onLongPress, rank, score, subtitle, trailing, chevron = true, showRating, detail }: PerfumeRowProps) {
+  const t = useTheme();
+  const styles = useStyles();
+  const meta = subtitle ?? perfumeMeta(perfume);
+  const detailLine = detail === undefined ? (perfume.accords?.length ? perfume.accords.slice(0, 3).join(' · ') : null) : detail;
   return (
     <Pressable
       onPress={onPress}
       onLongPress={onLongPress}
       delayLongPress={350}
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={`${perfume.name} by ${perfume.house.name}${rank != null ? `, ranked ${rank}` : ''}`}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       {rank != null && <RankBadge rank={rank} />}
-      <Bottle houseName={perfume.house.name} size={42} />
+      <PerfumeImage perfume={perfume} size={44} height={56} />
       <View style={styles.info}>
         <Text style={styles.name} numberOfLines={1}>
           {perfume.name}
@@ -50,57 +62,66 @@ export function PerfumeRow({ perfume, onPress, onLongPress, rank, score, subtitl
         <Text style={styles.meta} numberOfLines={1}>
           {meta}
         </Text>
+        {detailLine ? (
+          <Text style={styles.detail} numberOfLines={1}>
+            {detailLine}
+          </Text>
+        ) : null}
       </View>
       {score != null ? <ScorePill score={score} /> : null}
-      {trailing ?? (chevron && onPress ? <Icon name="chevron-forward" size={18} color={colors.hairlineStrong} /> : null)}
+      {showRating && score == null ? <RatingPill rating={perfume.rating} size="sm" /> : null}
+      {trailing ?? (chevron && onPress ? <Icon name="chevron-forward" size={18} color={t.colors.hairlineStrong} /> : null)}
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   row: {
+    height: PERFUME_ROW_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
-    paddingVertical: 10,
-    paddingHorizontal: 20,
+    paddingHorizontal: t.spacing.gutter,
   },
   pressed: {
-    backgroundColor: colors.amberTint,
+    backgroundColor: t.colors.amberTint,
   },
   rank: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: colors.paperDeep,
+    backgroundColor: t.colors.paperDeep,
     alignItems: 'center',
     justifyContent: 'center',
   },
   rankPodium: {
-    backgroundColor: colors.amber,
+    backgroundColor: t.colors.amber,
   },
   rankText: {
-    fontFamily: fonts.serifBold,
+    fontFamily: t.fonts.serifBold,
     fontSize: 13,
-    color: colors.ink2,
+    color: t.colors.ink2,
   },
   rankTextPodium: {
-    color: colors.paper,
+    color: t.colors.onAmber,
   },
   info: {
     flex: 1,
   },
   name: {
-    fontFamily: fonts.serif,
-    fontSize: 17,
-    color: colors.ink,
+    fontFamily: t.fonts.serif,
+    fontSize: 16,
+    lineHeight: 20,
+    color: t.colors.ink,
   },
   meta: {
-    marginTop: 3,
+    marginTop: 2,
     fontSize: 13,
-    color: colors.muted,
+    lineHeight: 17,
+    color: t.colors.muted,
   },
-  card: {
-    borderRadius: radius.l,
+  detail: {
+    marginTop: 1,
+    fontSize: 12,
+    lineHeight: 16,
+    color: t.colors.amberDeep,
+    textTransform: 'capitalize',
   },
-});
+}));

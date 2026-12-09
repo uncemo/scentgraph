@@ -1,5 +1,5 @@
-import { StyleSheet, Text, View } from 'react-native';
-import { colors, fonts } from '@/constants/theme';
+import { Text, View } from 'react-native';
+import { makeStyles, useTheme } from '@/lib/theme';
 
 interface MeniscusProps {
   /** 0–10, or null when there is no data yet. */
@@ -13,10 +13,12 @@ interface MeniscusProps {
  * the curved surface is the meniscus. The score reads on top.
  */
 export function Meniscus({ score, size = 84, label }: MeniscusProps) {
+  const t = useTheme();
+  const styles = useStyles();
   const fraction = score == null ? 0 : Math.max(0, Math.min(1, score / 10));
   const onLiquid = fraction > 0.58;
   return (
-    <View style={{ alignItems: 'center' }}>
+    <View style={{ alignItems: 'center' }} accessibilityLabel={score == null ? 'No score yet' : `Score ${score.toFixed(1)} out of 10`}>
       <View style={[styles.vessel, { width: size, height: size, borderRadius: size / 2 }]}>
         <View
           style={[
@@ -29,7 +31,7 @@ export function Meniscus({ score, size = 84, label }: MeniscusProps) {
           ]}
         />
         <View style={[styles.gloss, { width: size * 0.18, height: size * 0.5, left: size * 0.16, top: size * 0.14, borderRadius: size * 0.1 }]} />
-        <Text style={[styles.score, { fontSize: size * 0.32, color: onLiquid ? colors.paper : colors.ink }]}>
+        <Text style={[styles.score, { fontSize: size * 0.32, color: onLiquid ? t.colors.onAmber : t.colors.ink }]}>
           {score == null ? '–' : score.toFixed(1)}
         </Text>
       </View>
@@ -38,11 +40,11 @@ export function Meniscus({ score, size = 84, label }: MeniscusProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   vessel: {
     borderWidth: 2,
-    borderColor: colors.hairlineStrong,
-    backgroundColor: colors.card,
+    borderColor: t.colors.hairlineStrong,
+    backgroundColor: t.colors.card,
     overflow: 'hidden',
     justifyContent: 'center',
     alignItems: 'center',
@@ -52,18 +54,18 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: colors.amber,
+    backgroundColor: t.colors.amber,
   },
   gloss: {
     position: 'absolute',
-    backgroundColor: 'rgba(255,255,255,0.35)',
+    backgroundColor: t.colors.gloss,
   },
   score: {
-    fontFamily: fonts.serifBold,
+    fontFamily: t.fonts.serifBold,
   },
   label: {
     marginTop: 8,
     fontSize: 12,
-    color: colors.muted,
+    color: t.colors.muted,
   },
-});
+}));

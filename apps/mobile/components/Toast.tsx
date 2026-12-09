@@ -1,9 +1,10 @@
 // Lightweight toast: one message at a time, bottom of the screen, auto-dismiss.
 // Use for transient feedback on mutations (follow failed, added to wants, …).
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, fonts } from '@/constants/theme';
+import { makeStyles, useTheme } from '@/lib/theme';
+import { Icon } from '@/components/Icon';
 
 type ToastKind = 'info' | 'success' | 'error';
 
@@ -60,36 +61,43 @@ export function useToast(): ToastApi {
 }
 
 function ToastView({ toast, onDismiss }: { toast: ToastState; onDismiss: () => void }) {
+  const t = useTheme();
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const progress = useRef(new Animated.Value(0)).current;
   const duration = toast.durationMs ?? (toast.action ? 5000 : 3200);
 
   const hide = useCallback(() => {
-    Animated.timing(progress, { toValue: 0, duration: 180, useNativeDriver: true }).start(({ finished }) => {
+    Animated.timing(progress, { toValue: 0, duration: t.motion.fast, useNativeDriver: true }).start(({ finished }) => {
       if (finished) onDismiss();
     });
-  }, [progress, onDismiss]);
+  }, [progress, onDismiss, t.motion.fast]);
 
   useEffect(() => {
-    Animated.spring(progress, { toValue: 1, useNativeDriver: true, speed: 18, bounciness: 4 }).start();
-    const t = setTimeout(hide, duration);
-    return () => clearTimeout(t);
-  }, [progress, hide, duration]);
+    Animated.spring(progress, { toValue: 1, useNativeDriver: true, ...t.motion.spring }).start();
+    const timer = setTimeout(hide, duration);
+    return () => clearTimeout(timer);
+  }, [progress, hide, duration, t.motion.spring]);
 
   const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [24, 0] });
+  const icon = toast.kind === 'error' ? 'alert-circle' : toast.kind === 'success' ? 'checkmark-circle' : null;
 
   return (
     <Animated.View
       pointerEvents="box-none"
       style={[styles.host, { bottom: insets.bottom + 72, opacity: progress, transform: [{ translateY }] }]}
+      accessibilityLiveRegion="polite"
+      accessibilityRole="alert"
     >
       <View style={[styles.toast, toast.kind === 'error' && styles.toastError, toast.kind === 'success' && styles.toastSuccess]}>
+        {icon ? <Icon name={icon} size={18} color={t.colors.onInk} /> : null}
         <Text style={styles.message} numberOfLines={3}>
           {toast.message}
         </Text>
         {toast.action ? (
           <Pressable
             hitSlop={8}
+            accessibilityRole="button"
             onPress={() => {
               hide();
               toast.action?.onPress();
@@ -98,8 +106,8 @@ function ToastView({ toast, onDismiss }: { toast: ToastState; onDismiss: () => v
             <Text style={styles.action}>{toast.action.label}</Text>
           </Pressable>
         ) : (
-          <Pressable hitSlop={8} onPress={hide}>
-            <Text style={styles.dismiss}>✕</Text>
+          <Pressable hitSlop={12} onPress={hide} accessibilityRole="button" accessibilityLabel="Dismiss">
+            <Icon name="close" size={16} color={t.colors.onInk} />
           </Pressable>
         )}
       </View>
@@ -107,7 +115,7 @@ function ToastView({ toast, onDismiss }: { toast: ToastState; onDismiss: () => v
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   host: {
     position: 'absolute',
     left: 16,
@@ -117,39 +125,30 @@ const styles = StyleSheet.create({
   toast: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: 12,
     maxWidth: 480,
-    backgroundColor: colors.ink,
+    backgroundColor: t.colors.ink,
     borderRadius: 14,
     paddingVertical: 12,
     paddingHorizontal: 16,
-    shadowColor: colors.ink,
-    shadowOpacity: 0.18,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
+    ...t.shadow.float,
   },
   toastError: {
-    backgroundColor: colors.danger,
+    backgroundColor: t.colors.danger,
   },
   toastSuccess: {
-    backgroundColor: colors.amberDeep,
+    backgroundColor: t.isDark ? t.colors.amber : t.colors.amberDeep,
   },
   message: {
     flex: 1,
-    color: colors.paper,
+    color: t.colors.onInk,
     fontSize: 14,
     lineHeight: 19,
   },
   action: {
-    fontFamily: fonts.serif,
-    color: colors.paper,
+    fontFamily: t.fonts.serif,
+    color: t.colors.onInk,
     fontSize: 14,
     textDecorationLine: 'underline',
   },
-  dismiss: {
-    color: colors.paper,
-    fontSize: 13,
-    opacity: 0.7,
-  },
-});
+}));

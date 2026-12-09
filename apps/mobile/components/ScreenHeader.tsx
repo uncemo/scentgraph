@@ -1,7 +1,7 @@
 import { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, fonts } from '@/constants/theme';
+import { makeStyles } from '@/lib/theme';
 
 interface ScreenHeaderProps {
   title: string;
@@ -11,17 +11,29 @@ interface ScreenHeaderProps {
   right?: ReactNode;
   /** Rendered under the title block, full width (search fields, segmented controls). */
   children?: ReactNode;
+  /** Compact variant for pushed screens (smaller title). */
+  compact?: boolean;
+  /** Rendered left of the title (back button). */
+  left?: ReactNode;
 }
 
-export function ScreenHeader({ title, subtitle, eyebrow, right, children }: ScreenHeaderProps) {
+export function ScreenHeader({ title, subtitle, eyebrow, right, children, compact, left }: ScreenHeaderProps) {
   const insets = useSafeAreaInsets();
+  const styles = useStyles();
   return (
-    <View style={[styles.container, { paddingTop: insets.top + 12 }]}>
+    <View style={[styles.container, { paddingTop: insets.top + (compact ? 8 : 12) }]}>
       <View style={styles.row}>
+        {left ? <View style={styles.left}>{left}</View> : null}
         <View style={styles.textBlock}>
           {eyebrow ? <Text style={styles.eyebrow}>{eyebrow}</Text> : null}
-          <Text style={styles.title}>{title}</Text>
-          {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+          <Text style={compact ? styles.titleCompact : styles.title} numberOfLines={compact ? 1 : 2} accessibilityRole="header">
+            {title}
+          </Text>
+          {subtitle ? (
+            <Text style={styles.subtitle} numberOfLines={1}>
+              {subtitle}
+            </Text>
+          ) : null}
         </View>
         {right ? <View style={styles.right}>{right}</View> : null}
       </View>
@@ -30,11 +42,11 @@ export function ScreenHeader({ title, subtitle, eyebrow, right, children }: Scre
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   container: {
-    paddingHorizontal: 20,
+    paddingHorizontal: t.spacing.gutter,
     paddingBottom: 12,
-    backgroundColor: colors.paper,
+    backgroundColor: t.colors.paper,
   },
   row: {
     flexDirection: 'row',
@@ -42,33 +54,36 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 12,
   },
+  left: {
+    paddingBottom: 2,
+  },
   textBlock: {
     flex: 1,
   },
   eyebrow: {
-    fontSize: 12,
-    fontWeight: '600',
-    letterSpacing: 1.2,
-    textTransform: 'uppercase',
-    color: colors.amber,
+    ...t.type.eyebrow,
+    color: t.colors.amber,
     marginBottom: 6,
   },
   title: {
-    fontFamily: fonts.serifBold,
-    fontSize: 34,
-    lineHeight: 40,
-    color: colors.ink,
-    letterSpacing: -0.5,
+    ...t.type.display,
+    color: t.colors.ink,
+  },
+  titleCompact: {
+    ...t.type.h2,
+    color: t.colors.ink,
   },
   subtitle: {
     marginTop: 4,
     fontSize: 15,
-    color: colors.muted,
+    color: t.colors.muted,
   },
   right: {
     paddingBottom: 4,
+    flexDirection: 'row',
+    gap: 8,
   },
   children: {
     marginTop: 14,
   },
-});
+}));
