@@ -4,7 +4,6 @@ import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { View } from 'react-native';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
-import { Fraunces_400Regular, Fraunces_600SemiBold, Fraunces_700Bold, useFonts } from '@expo-google-fonts/fraunces';
 import { ThemeProvider, useTheme } from '@/lib/theme';
 import { SessionProvider, useSession } from '@/lib/session';
 import { getMe } from '@/lib/api';
@@ -23,7 +22,7 @@ const queryClient = new QueryClient({
   },
 });
 
-function AuthGate({ fontsLoaded }: { fontsLoaded: boolean }) {
+function AuthGate() {
   const t = useTheme();
   const { session, loading } = useSession();
   const segments = useSegments();
@@ -47,7 +46,8 @@ function AuthGate({ fontsLoaded }: { fontsLoaded: boolean }) {
   const me = useQuery({ queryKey: ['me'], queryFn: getMe, enabled: !!session });
   const needsUsername = !!session && isPlaceholderUsername(me.data?.username);
 
-  const ready = fontsLoaded && !loading && onboardingSeen !== null && (!session || me.isFetched);
+  // System fonts only (v3): nothing to load before first paint.
+  const ready = !loading && onboardingSeen !== null && (!session || me.isFetched);
 
   useEffect(() => {
     if (!ready) return;
@@ -93,28 +93,22 @@ function AuthGate({ fontsLoaded }: { fontsLoaded: boolean }) {
   );
 }
 
-function Themed({ fontsLoaded }: { fontsLoaded: boolean }) {
+function Themed() {
   const t = useTheme();
   return (
     <ToastProvider>
       <StatusBar style={t.isDark ? 'light' : 'dark'} />
-      <AuthGate fontsLoaded={fontsLoaded} />
+      <AuthGate />
     </ToastProvider>
   );
 }
 
 export default function RootLayout() {
-  const [fontsLoaded] = useFonts({
-    Fraunces_400Regular,
-    Fraunces_600SemiBold,
-    Fraunces_700Bold,
-  });
-
   return (
     <QueryClientProvider client={queryClient}>
       <SessionProvider>
         <ThemeProvider>
-          <Themed fontsLoaded={fontsLoaded} />
+          <Themed />
         </ThemeProvider>
       </SessionProvider>
     </QueryClientProvider>
