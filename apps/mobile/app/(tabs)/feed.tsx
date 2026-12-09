@@ -1,13 +1,17 @@
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useInfiniteQuery } from '@tanstack/react-query';
-import { getFeed } from '@/lib/api';
-import { colors, fonts, radius, shadow } from '@/constants/theme';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { getFeed, searchUsers } from '@/lib/api';
+import { makeStyles, useTheme } from '@/lib/theme';
+import { timeAgo } from '@/lib/format';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { Bottle } from '@/components/Bottle';
+import { PerfumeImage } from '@/components/PerfumeImage';
 import { Avatar } from '@/components/Avatar';
 import { Chip, ScorePill } from '@/components/Chip';
 import { Icon, IconName } from '@/components/Icon';
+import { Button, IconButton } from '@/components/Button';
+import { UserRow } from '@/components/UserRow';
+import { Tappable } from '@/components/Tappable';
 import { EmptyView, ErrorView, FeedSkeleton, ListFooterLoading } from '@/components/StateViews';
 import type { FeedEvent } from '@/types/api';
 
@@ -22,33 +26,29 @@ function verb(event: FeedEvent): { icon: IconName; text: string } {
   }
 }
 
-function timeAgo(iso: string): string {
-  const seconds = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
-  if (seconds < 60) return 'just now';
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
-  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
-  if (seconds < 86400 * 7) return `${Math.floor(seconds / 86400)}d ago`;
-  return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-}
-
 function FeedCard({ event }: { event: FeedEvent }) {
+  const t = useTheme();
+  const styles = useStyles();
   const router = useRouter();
   const { icon, text } = verb(event);
   const name = event.user.display_name || event.user.username;
   return (
-    <Pressable
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
-      onPress={() => event.perfume && router.push(`/perfume/${event.perfume.id}`)}
-    >
+    <View style={styles.card}>
       <View style={styles.cardHead}>
-        <Pressable onPress={() => router.push(`/user/${event.user.username}`)} hitSlop={6} style={styles.who}>
-          <Avatar username={event.user.username} uri={event.user.avatar_url} size={36} />
+        <Pressable
+          onPress={() => router.push(`/user/${event.user.username}`)}
+          hitSlop={6}
+          style={styles.who}
+          accessibilityRole="button"
+          accessibilityLabel={`${name}'s profile`}
+        >
+          <Avatar username={event.user.username} uri={event.user.avatar_url} size={38} />
           <View style={styles.whoText}>
             <Text style={styles.name} numberOfLines={1}>
               {name}
             </Text>
             <View style={styles.verbRow}>
-              <Icon name={icon} size={13} color={colors.muted} />
+              <Icon name={icon} size={13} color={t.colors.muted} />
               <Text style={styles.verb}>
                 {text} · {timeAgo(event.created_at)}
               </Text>
@@ -59,67 +59,100 @@ function FeedCard({ event }: { event: FeedEvent }) {
       </View>
 
       {event.perfume ? (
-        <View style={styles.perfume}>
-          <Bottle houseName={event.perfume.house.name} size={36} />
+        <Tappable
+          style={styles.perfume}
+          onPress={() => router.push(`/perfume/${event.perfume!.id}`)}
+          accessibilityRole="button"
+          accessibilityLabel={`${event.perfume.name} by ${event.perfume.house.name}`}
+        >
+          <PerfumeImage perfume={event.perfume} size={48} height={60} tile />
           <View style={styles.perfumeText}>
-            <Text style={styles.perfumeName} numberOfLines={1}>
-              {event.perfume.name}
-            </Text>
             <Text style={styles.perfumeHouse} numberOfLines={1}>
               {event.perfume.house.name}
             </Text>
+            <Text style={styles.perfumeName} numberOfLines={2}>
+              {event.perfume.name}
+            </Text>
           </View>
-          {event.type === 'ranked' && event.payload.rank_position != null ? (
-            <Chip label={`#${event.payload.rank_position}`} size="sm" />
-          ) : null}
-        </View>
+          {event.type === 'ranked' && event.payload.rank_position != null ? <Chip label={`#${event.payload.rank_position}`} size="sm" /> : <Icon name="chevron-forward" size={18} color={t.colors.hairlineStrong} />}
+        </Tappable>
       ) : null}
 
-      {event.type === 'reviewed' && event.payload.review ? (
-        <Text style={styles.review} numberOfLines={4}>
+      {event.payload.review ? (
+        <Text style={styles.review} numberOfLines={5}>
           “{event.payload.review}”
         </Text>
       ) : null}
-    </Pressable>
+    </View>
+  );
+}
+
+function Suggestions() {
+  const styles = useStyles();
+  const router = useRouter();
+  const people = useQuery({ queryKey: ['users', ''], queryFn: () => searchUsers({ q: '', limit: 5 }), retry: 0 });
+  return (
+    <View style={styles.suggest}>
+      <EmptyView
+        compact
+        icon="people-outline"
+        title="Your feed is quiet"
+        hint="Follow a few people to see what they rank and review. Or rank something yourself to get the ball rolling."
+        action={
+          <>
+            <Button label="Find people" variant="secondary" size="md" icon="search-outline" onPress={() => router.push('/users')} />
+            <Button label="Explore" variant="ghost" size="md" icon="compass-outline" onPress={() => router.navigate('/')} />
+          </>
+        }
+      />
+      {people.data && people.data.length > 0 ? (
+        <View>
+          <Text style={styles.suggestTitle}>People to follow</Text>
+          {people.data.map((u) => (
+            <UserRow key={u.id} user={u} />
+          ))}
+        </View>
+      ) : null}
+    </View>
   );
 }
 
 export default function Feed() {
-  const { data, isPending, isError, error, refetch, fetchNextPage, hasNextPage, isFetchingNextPage, isRefetching } =
-    useInfiniteQuery({
-      queryKey: ['feed'],
-      queryFn: ({ pageParam }) => getFeed(pageParam),
-      initialPageParam: undefined as string | undefined,
-      getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
-    });
+  const styles = useStyles();
+  const router = useRouter();
+  const { data, isPending, isError, error, refetch, fetchNextPage, hasNextPage, isFetchingNextPage, isRefetching } = useInfiniteQuery({
+    queryKey: ['feed'],
+    queryFn: ({ pageParam }) => getFeed(pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
+  });
 
   const events = data?.pages.flatMap((p) => p.items) ?? [];
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader title="Feed" subtitle="What your people are ranking" />
+      <ScreenHeader title="Feed" subtitle="What your people are ranking" right={<IconButton icon="person-add-outline" tone="card" onPress={() => router.push('/users')} accessibilityLabel="Find people" />} />
       {isPending ? (
         <FeedSkeleton />
       ) : isError ? (
-        <ErrorView message={error.message} onRetry={refetch} />
+        <ErrorView error={error} onRetry={refetch} />
       ) : events.length === 0 ? (
-        <EmptyView
-          icon="people-outline"
-          title="Nothing here yet"
-          hint="Follow people to see their rankings here, or rank something yourself to get the ball rolling."
-        />
+        <Suggestions />
       ) : (
         <FlatList
           data={events}
           keyExtractor={(item) => item.id}
           renderItem={({ item }) => <FeedCard event={item} />}
           contentContainerStyle={styles.list}
-          refreshing={isRefetching}
+          refreshing={isRefetching && !isFetchingNextPage}
           onRefresh={refetch}
           onEndReached={() => {
             if (hasNextPage && !isFetchingNextPage) fetchNextPage();
           }}
-          onEndReachedThreshold={0.4}
+          onEndReachedThreshold={0.5}
+          initialNumToRender={8}
+          windowSize={7}
+          removeClippedSubviews
           ListFooterComponent={<ListFooterLoading visible={isFetchingNextPage} />}
         />
       )}
@@ -127,10 +160,10 @@ export default function Feed() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   screen: {
     flex: 1,
-    backgroundColor: colors.paper,
+    backgroundColor: t.colors.paper,
   },
   list: {
     paddingHorizontal: 16,
@@ -139,16 +172,13 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   card: {
-    backgroundColor: colors.card,
+    backgroundColor: t.colors.card,
     borderWidth: 1,
-    borderColor: colors.hairline,
-    borderRadius: radius.l,
+    borderColor: t.colors.hairline,
+    borderRadius: t.radius.l,
     padding: 14,
     gap: 12,
-    ...shadow.card,
-  },
-  cardPressed: {
-    borderColor: colors.amber,
+    ...t.shadow.card,
   },
   cardHead: {
     flexDirection: 'row',
@@ -161,14 +191,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     flex: 1,
+    minHeight: 44,
   },
   whoText: {
     flex: 1,
   },
   name: {
-    fontFamily: fonts.serif,
+    fontFamily: t.fonts.serif,
     fontSize: 15,
-    color: colors.ink,
+    color: t.colors.ink,
   },
   verbRow: {
     flexDirection: 'row',
@@ -178,34 +209,46 @@ const styles = StyleSheet.create({
   },
   verb: {
     fontSize: 12,
-    color: colors.muted,
+    color: t.colors.muted,
   },
   perfume: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: colors.paper,
-    borderRadius: radius.m,
+    backgroundColor: t.colors.paper,
+    borderRadius: t.radius.m,
     padding: 10,
   },
   perfumeText: {
     flex: 1,
   },
-  perfumeName: {
-    fontFamily: fonts.serif,
-    fontSize: 16,
-    color: colors.ink,
-  },
   perfumeHouse: {
-    fontSize: 13,
-    color: colors.muted,
+    fontSize: 11,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    color: t.colors.muted,
+  },
+  perfumeName: {
+    fontFamily: t.fonts.serif,
+    fontSize: 16,
+    lineHeight: 20,
+    color: t.colors.ink,
     marginTop: 2,
   },
   review: {
-    fontFamily: fonts.serifLight,
+    ...t.type.serifBody,
     fontSize: 15,
-    color: colors.ink2,
     lineHeight: 22,
+    color: t.colors.ink2,
     fontStyle: 'italic',
   },
-});
+  suggest: {
+    flex: 1,
+  },
+  suggestTitle: {
+    ...t.type.eyebrow,
+    color: t.colors.muted,
+    paddingHorizontal: t.spacing.gutter,
+    marginBottom: 6,
+  },
+}));
