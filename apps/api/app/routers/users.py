@@ -23,6 +23,27 @@ async def _count(db: AsyncSession, stmt) -> int:
     return await db.scalar(select(func.count()).select_from(stmt.subquery()))
 
 
+@router.get("", response_model=list[ProfileOut])
+async def search_users(
+    q: str = Query(..., min_length=1, max_length=50),
+    limit: int = Query(20, ge=1, le=50),
+    me: UUID = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Prefix match on username or display_name."""
+    prefix = q.strip().lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+    stmt = (
+        select(Profile)
+        .where(
+            Profile.username.like(prefix, escape="\\")
+            | func.lower(Profile.display_name).like(prefix, escape="\\")
+        )
+        .order_by(Profile.username)
+        .limit(limit)
+    )
+    return (await db.scalars(stmt)).all()
+
+
 @router.get("/{username}", response_model=PublicProfile)
 async def get_user(
     username: str,

@@ -68,3 +68,23 @@ class PublicProfile(ProfileOut):
     counts: ProfileCounts
     top: list[UserPerfumeOut]
     is_following: bool = False
+
+
+class NamedCount(BaseModel):
+    """One of accord / house / note is set, plus its count."""
+
+    accord: str | None = None
+    house: str | None = None
+    note: str | None = None
+    count: int
+
+
+class MyStats(BaseModel):
+    tried: int
+    want: int
+    followers: int
+    following: int
+    top_accords: list[NamedCount]
+    top_houses: list[NamedCount]
+    top_notes: list[NamedCount]
+    comparisons: int

@@ -1,16 +1,34 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import get_current_user
 from app.db import get_db
-from app.models import FeedEvent, Perfume, Profile, UserPerfume
+from app.models import (
+    Comparison,
+    FeedEvent,
+    Follow,
+    House,
+    Note,
+    Perfume,
+    PerfumeNote,
+    Profile,
+    UserPerfume,
+)
 from app.schemas.rank import ComparisonPair, RankProgress, ReviewUpdate, UserPerfumeCreate
-from app.schemas.users import ProfileOut, ProfileUpdate, UserPerfumeOut
-from app.services import ranking
+from app.schemas.users import (
+    MyStats,
+    NamedCount,
+    ProfileOut,
+    ProfileUpdate,
+    UserPerfumeOut,
+)
+from app.services import dialect, ranking
+
+TOP_N = 5
 
 router = APIRouter(prefix="/me", tags=["me"])
 
@@ -53,6 +71,45 @@ async def update_me(
         await db.rollback()
         raise HTTPException(409, "That username is taken")
     return profile
+
+
+async def _count(db: AsyncSession, stmt) -> int:
+    return await db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+
+
+@router.get("/stats", response_model=MyStats)
+async def my_stats(user_id: UUID = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    mine = select(UserPerfume.perfume_id).where(UserPerfume.user_id == user_id)
+    tried_ids = mine.where(UserPerfume.status == "tried")
+
+    top_houses = await db.execute(
+        select(House.name, func.count())
+        .join(Perfume, Perfume.house_id == House.id)
+        .where(Perfume.id.in_(tried_ids))
+        .group_by(House.name)
+        .order_by(func.count().desc(), House.name)
+        .limit(TOP_N)
+    )
+    top_notes = await db.execute(
+        select(Note.name, func.count(func.distinct(PerfumeNote.perfume_id)))
+        .join(PerfumeNote, PerfumeNote.note_id == Note.id)
+        .where(PerfumeNote.perfume_id.in_(tried_ids))
+        .group_by(Note.name)
+        .order_by(func.count(func.distinct(PerfumeNote.perfume_id)).desc(), Note.name)
+        .limit(TOP_N)
+    )
+    return MyStats(
+        tried=await _count(db, tried_ids),
+        want=await _count(db, mine.where(UserPerfume.status == "want")),
+        followers=await _count(db, select(Follow.follower_id).where(Follow.following_id == user_id)),
+        following=await _count(db, select(Follow.following_id).where(Follow.follower_id == user_id)),
+        top_accords=[
+            NamedCount(accord=a, count=c) for a, c in await dialect.accord_counts(db, tried_ids, TOP_N)
+        ],
+        top_houses=[NamedCount(house=h, count=c) for h, c in top_houses],
+        top_notes=[NamedCount(note=n, count=c) for n, c in top_notes],
+        comparisons=await _count(db, select(Comparison.id).where(Comparison.user_id == user_id)),
+    )
 
 
 @router.get("/perfumes", response_model=list[UserPerfumeOut])

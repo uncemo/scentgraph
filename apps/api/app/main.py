@@ -1,8 +1,10 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.config import get_settings
-from app.routers import feed, me, perfumes, rank, users
+from app.db import CONNECTION_ERRORS, is_connection_error
+from app.routers import discover, feed, houses, me, notes, perfumes, rank, users
 
 settings = get_settings()
 
@@ -18,8 +20,29 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
 )
 
-for router in (perfumes.router, me.router, rank.router, users.router, feed.router):
+for router in (
+    perfumes.router,
+    houses.router,
+    notes.router,
+    discover.router,
+    me.router,
+    rank.router,
+    users.router,
+    feed.router,
+):
     app.include_router(router, prefix="/v1")
+
+
+async def database_unavailable(request: Request, exc: Exception):
+    """A database we cannot reach is a 503, not a 500. Unrelated errors stay a 500."""
+    if is_connection_error(exc):
+        return JSONResponse({"detail": "Database unavailable"}, status_code=503)
+    raise exc
+
+
+# Registered per class (not for Exception) so the handler runs inside the CORS middleware.
+for exc_class in CONNECTION_ERRORS:
+    app.add_exception_handler(exc_class, database_unavailable)
 
 
 @app.get("/health")

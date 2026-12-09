@@ -49,3 +49,22 @@ async def test_public_profile_follow_and_lists(client, seeded, db_session):
 async def test_unknown_user_404(client, seeded):
     resp = await client.get("/v1/users/nobody")
     assert resp.status_code == 404
+
+
+async def test_user_search_requires_auth(anon_client, seeded):
+    resp = await anon_client.get("/v1/users", params={"q": "fr"})
+    assert resp.status_code == 401
+
+
+async def test_user_search(client, seeded):
+    resp = await client.get("/v1/users", params={"q": "fr"})
+    assert resp.status_code == 200
+    assert [p["username"] for p in resp.json()] == ["friend"]
+
+    # display_name prefix, case-insensitive; LIKE wildcards are literal
+    resp = await client.get("/v1/users", params={"q": "A FRI"})
+    assert [p["username"] for p in resp.json()] == ["friend"]
+    resp = await client.get("/v1/users", params={"q": "%"})
+    assert resp.json() == []
+    resp = await client.get("/v1/users", params={"q": ""})
+    assert resp.status_code == 422

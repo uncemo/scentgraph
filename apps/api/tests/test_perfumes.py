@@ -1,33 +1,116 @@
-from app.models import Note, PerfumeNote
+from tests.conftest import USER_ID
+
+from app.models import UserPerfume
 
 
-async def test_search_and_detail(client, seeded, db_session):
-    # Search by name substring
+async def ids(resp):
+    return [p["id"] for p in resp.json()["items"]]
+
+
+async def test_search_page_shape_and_relevance(client, catalogue):
     resp = await client.get("/v1/perfumes", params={"q": "Perfume 3"})
     assert resp.status_code == 200
-    results = resp.json()
-    assert len(results) == 1
-    assert results[0]["name"] == "Perfume 3"
-    assert results[0]["house"]["slug"] == "test-house"
+    page = resp.json()
+    assert set(page) == {"items", "total", "next_offset"}
+    assert page["total"] == 1 and page["next_offset"] is None
+    item = page["items"][0]
+    assert item["name"] == "Perfume 3"
+    assert item["house"]["slug"] == "test-house"
+    assert item["accords"] == ["citrus", "fresh spicy"]
+    assert item["rating"] == 3.8 and item["rating_count"] == 200
 
-    # Search by house name matches everything
+    # House name matches everything in that house; accents in the query are ignored
     resp = await client.get("/v1/perfumes", params={"q": "Test House"})
-    assert len(resp.json()) == 5
+    assert resp.json()["total"] == 5
+    resp = await client.get("/v1/perfumes", params={"q": "Été"})
+    assert {p["name"] for p in resp.json()["items"]} == {"Été Sauvage", "Nuit Rouge"}  # house prefix
+    resp = await client.get("/v1/perfumes", params={"q": "ete sauv"})
+    assert resp.json()["total"] == 1
 
-    # Detail includes notes grouped by position and stats
-    perfume = seeded["perfumes"][0]
-    note = Note(name="Bergamot", family="citrus")
-    db_session.add(note)
-    await db_session.flush()
-    db_session.add(PerfumeNote(perfume_id=perfume.id, note_id=note.id, position="top"))
+
+async def test_filters(client, catalogue):
+    p = catalogue["perfumes"]
+    cases = {
+        ("house", "test-house"): 5,
+        ("house", "ete-libre"): 2,
+        ("note", "bergamot"): 3,
+        ("note", "Rose"): 1,
+        ("accord", "woody"): 4,
+        ("accord", "rose"): 1,
+        ("gender", "feminine"): 1,
+        ("concentration", "EDT"): 2,
+        ("year_from", 2023): 2,
+        ("year_to", 2019): 1,
+    }
+    for (key, value), expected in cases.items():
+        resp = await client.get("/v1/perfumes", params={key: value})
+        assert resp.status_code == 200, (key, value, resp.text)
+        assert resp.json()["total"] == expected, (key, value)
+
+    resp = await client.get("/v1/perfumes", params={"house": "test-house", "accord": "woody", "year_from": 2021})
+    assert await ids(resp) == [str(p[1].id), str(p[4].id)]
+
+    resp = await client.get("/v1/perfumes", params={"gender": "robot"})
+    assert resp.status_code == 422
+
+
+async def test_sorts_and_paging(client, catalogue):
+    # popular (default without q): rating_count desc
+    resp = await client.get("/v1/perfumes", params={"house": "test-house"})
+    assert [p["name"] for p in resp.json()["items"]] == [f"Perfume {i}" for i in range(5)]
+
+    resp = await client.get("/v1/perfumes", params={"house": "test-house", "sort": "newest"})
+    assert [p["year"] for p in resp.json()["items"]] == [2024, 2023, 2022, 2021, 2020]
+
+    resp = await client.get("/v1/perfumes", params={"sort": "name", "limit": 3})
+    page = resp.json()
+    assert [p["name"] for p in page["items"]] == ["Nuit Rouge", "Perfume 0", "Perfume 1"]
+    assert page["total"] == 7 and page["next_offset"] == 3
+
+    resp = await client.get("/v1/perfumes", params={"sort": "name", "limit": 3, "offset": 3})
+    page = resp.json()
+    assert [p["name"] for p in page["items"]] == ["Perfume 2", "Perfume 3", "Perfume 4"]
+    assert page["next_offset"] == 6
+    resp = await client.get("/v1/perfumes", params={"sort": "name", "limit": 3, "offset": 6})
+    assert resp.json()["next_offset"] is None
+
+    resp = await client.get("/v1/perfumes", params={"limit": 51})
+    assert resp.status_code == 422
+
+
+async def test_detail(client, catalogue, db_session):
+    perfume = catalogue["perfumes"][0]
+    db_session.add(UserPerfume(user_id=USER_ID, perfume_id=perfume.id, status="tried", rank_position=1, score=10.0, review="great"))
+    db_session.add(UserPerfume(user_id=catalogue["ete"].house_id, perfume_id=perfume.id, status="want"))
     await db_session.commit()
 
     resp = await client.get(f"/v1/perfumes/{perfume.id}")
     assert resp.status_code == 200
     detail = resp.json()
-    assert detail["notes"]["top"][0]["name"] == "Bergamot"
+    assert detail["notes"]["top"][0]["name"] == "bergamot"
     assert detail["notes"]["heart"] == []
-    assert detail["stats"] == {"tried_count": 0, "want_count": 0, "avg_score": None}
+    assert detail["notes"]["base"][0]["name"] == "musk"
+    assert detail["stats"] == {"tried_count": 1, "want_count": 1, "avg_score": 10.0}
+    assert detail["accords"] == ["woody", "amber"]
+    assert detail["me"] == {"status": "tried", "rank_position": 1, "score": 10.0, "review": "great"}
+
+    # similar: other houses only, shared accords (woody / amber) then shared notes
+    similar = [p["name"] for p in detail["similar"]]
+    assert similar[0] == "Été Sauvage"  # shares woody + 2 notes
+    assert similar[1] == "Nuit Rouge"  # shares amber
+    assert "Perfume 1" not in similar
+
+
+async def test_detail_anonymous_has_no_me(anon_client, catalogue):
+    resp = await anon_client.get(f"/v1/perfumes/{catalogue['ete'].id}")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["me"] is None
+    assert body["description"] == "Summer in a bottle."
+    assert body["house"]["slug"] == "ete-libre"
+    # A present-but-bad token is still rejected
+    resp = await anon_client.get(f"/v1/perfumes/{catalogue['ete'].id}", headers={"Authorization": "Bearer nope"})
+    assert resp.status_code == 401
 
 
 async def test_detail_404(client, seeded):
