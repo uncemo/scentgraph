@@ -1,6 +1,7 @@
 import { forwardRef, useState } from 'react';
 import { Pressable, TextInput, TextInputProps, View } from 'react-native';
 import { makeStyles, useTheme } from '@/lib/theme';
+import { webInputReset } from '@/constants/theme';
 import { Icon } from '@/components/Icon';
 
 interface SearchFieldProps extends TextInputProps {
@@ -84,5 +85,6 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.ink,
     paddingVertical: 0,
     height: '100%',
+    ...webInputReset,
   },
 }));

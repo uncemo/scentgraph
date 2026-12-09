@@ -4,7 +4,7 @@
 // Components never import `colors` directly: they call `useTheme()` (lib/theme.tsx) and read
 // `theme.colors`, so every screen follows the system colour scheme.
 
-import type { TextStyle, ViewStyle } from 'react-native';
+import { Platform, type TextStyle, type ViewStyle } from 'react-native';
 
 export type Scheme = 'light' | 'dark';
 
@@ -110,6 +110,9 @@ export const motion = {
   /** Scale applied to cards while pressed. */
   pressScale: 0.97,
 };
+
+/** Browsers draw their own focus ring around inputs; our fields show focus with the amber border instead. */
+export const webInputReset: TextStyle = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as unknown as TextStyle) : {};
 
 /** Minimum touch target (Apple HIG). */
 export const touch = { min: 44 };

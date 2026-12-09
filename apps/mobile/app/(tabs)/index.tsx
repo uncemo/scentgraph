@@ -73,7 +73,7 @@ export default function ExploreScreen() {
   const header = (
     <ScreenHeader
       title="Explore"
-      subtitle={searching ? undefined : 'Find your next fragrance'}
+      subtitle={searching ? (total != null ? `${formatCount(total)} ${total === 1 ? 'match' : 'matches'}` : 'Searching…') : 'Find your next fragrance'}
       right={
         <View style={styles.filterBtnWrap}>
           <IconButton icon="options-outline" tone={filterCount ? 'amber' : 'card'} onPress={() => setFiltersOpen(true)} accessibilityLabel={`Filters${filterCount ? `, ${filterCount} active` : ''}`} />

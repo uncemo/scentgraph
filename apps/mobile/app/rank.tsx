@@ -92,7 +92,12 @@ export default function RankModal() {
 
   // Size of the list before this perfume joins → how many picks to expect.
   const tried = useQuery({ queryKey: ['myPerfumes', 'tried'], queryFn: () => getMyPerfumes('tried'), staleTime: 60_000 });
-  const listSize = tried.data?.length ?? null;
+  // Freeze the size once known: the list is invalidated when ranking finishes and would otherwise count the new entry.
+  const frozenSize = useRef<number | null>(null);
+  if (frozenSize.current == null && tried.data) {
+    frozenSize.current = tried.data.filter((p) => p.perfume.id !== perfumeId).length;
+  }
+  const listSize = frozenSize.current;
   const estimate = listSize == null ? null : Math.max(estimateComparisons(listSize), answered + 1);
 
   function invalidate() {

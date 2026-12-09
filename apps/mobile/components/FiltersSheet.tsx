@@ -1,6 +1,7 @@
 // Filters for Explore: sort, gender, concentration, house (searchable), accord, note (searchable), year.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, Text, TextInput, View } from 'react-native';
+import { webInputReset } from '@/constants/theme';
 import { useQuery } from '@tanstack/react-query';
 import { makeStyles, useTheme } from '@/lib/theme';
 import { getHouses, getNotes } from '@/lib/api';
@@ -197,19 +198,20 @@ function PickerRow({ icon, label, active, onPress, onClear }: { icon: React.Comp
   const t = useTheme();
   const styles = useStyles();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.pickerRow, active && styles.pickerRowActive, pressed && { opacity: 0.8 }]}>
-      <Icon name={icon} size={18} color={active ? t.colors.amber : t.colors.muted} />
-      <Text style={[styles.pickerLabel, active && { color: t.colors.ink, fontFamily: t.fonts.serif }]} numberOfLines={1}>
-        {label}
-      </Text>
+    <View style={[styles.pickerRow, active && styles.pickerRowActive]}>
+      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.pickerMain, pressed && { opacity: 0.8 }]}>
+        <Icon name={icon} size={18} color={active ? t.colors.amber : t.colors.muted} />
+        <Text style={[styles.pickerLabel, active && { color: t.colors.ink, fontFamily: t.fonts.serif }]} numberOfLines={1}>
+          {label}
+        </Text>
+        {onClear ? null : <Icon name="chevron-forward" size={18} color={t.colors.hairlineStrong} />}
+      </Pressable>
       {onClear ? (
-        <Pressable onPress={onClear} hitSlop={12} accessibilityRole="button" accessibilityLabel={`Clear ${label}`}>
+        <Pressable onPress={onClear} hitSlop={12} accessibilityRole="button" accessibilityLabel={`Clear ${label}`} style={styles.pickerClear}>
           <Icon name="close-circle" size={18} color={t.colors.hairlineStrong} />
         </Pressable>
-      ) : (
-        <Icon name="chevron-forward" size={18} color={t.colors.hairlineStrong} />
-      )}
-    </Pressable>
+      ) : null}
+    </View>
   );
 }
 
@@ -262,7 +264,14 @@ function PickerSheet<T>({ visible, title, placeholder, onBack, onClose, queryKey
   const t = useTheme();
   const styles = useStyles();
   const [q, setQ] = useState('');
+  const input = useRef<TextInput>(null);
   const debounced = useDebounced(q.trim(), 200);
+  // autoFocus fires before the Modal's content is attached when the picker replaces the main sheet.
+  useEffect(() => {
+    if (!visible) return;
+    const timer = setTimeout(() => input.current?.focus(), 120);
+    return () => clearTimeout(timer);
+  }, [visible]);
   const { data, isPending, isError, refetch } = useQuery({ queryKey: [queryKey, debounced], queryFn: () => fetch(debounced), staleTime: 5 * 60_000 });
   return (
     <Sheet
@@ -278,7 +287,7 @@ function PickerSheet<T>({ visible, title, placeholder, onBack, onClose, queryKey
         </Pressable>
       }
     >
-      <SearchField value={q} onChangeText={setQ} placeholder={placeholder} compact autoFocus />
+      <SearchField ref={input} value={q} onChangeText={setQ} placeholder={placeholder} compact />
       <View style={{ height: 8 }} />
       {isPending ? (
         <ListSkeleton rows={6} />
@@ -349,11 +358,24 @@ const useStyles = makeStyles((t) => ({
   pickerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
     minHeight: 48,
-    paddingHorizontal: 14,
+    paddingRight: 14,
     borderRadius: t.radius.m,
     backgroundColor: t.colors.paperDeep,
+  },
+  pickerMain: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 48,
+    paddingLeft: 14,
+  },
+  pickerClear: {
+    minWidth: 32,
+    minHeight: 48,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
   },
   pickerRowActive: {
     backgroundColor: t.colors.amberTint,
@@ -380,6 +402,7 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: 12,
     fontSize: 15,
     color: t.colors.ink,
+    ...webInputReset,
   },
   pickRow: {
     flexDirection: 'row',

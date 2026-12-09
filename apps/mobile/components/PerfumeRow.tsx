@@ -1,5 +1,5 @@
 import { ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 import { makeStyles, useTheme } from '@/lib/theme';
 import type { Perfume } from '@/types/api';
 import { PerfumeImage } from '@/components/PerfumeImage';
@@ -43,13 +43,16 @@ export function PerfumeRow({ perfume, onPress, onLongPress, rank, score, subtitl
   const t = useTheme();
   const styles = useStyles();
   const meta = subtitle ?? perfumeMeta(perfume);
-  const detailLine = detail === undefined ? (perfume.accords?.length ? perfume.accords.slice(0, 3).join(' · ') : null) : detail;
+  const showAccords = detail === undefined;
+  const detailLine = showAccords ? (perfume.accords?.length ? perfume.accords.slice(0, 3).join(' · ') : null) : detail;
+  // On web a <button> may not contain another <button>; rows with interactive trailing content stay a plain div there.
+  const role = onPress && !(Platform.OS === 'web' && trailing) ? ('button' as const) : undefined;
   return (
     <Pressable
       onPress={onPress}
       onLongPress={onLongPress}
       delayLongPress={350}
-      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityRole={role}
       accessibilityLabel={`${perfume.name} by ${perfume.house.name}${rank != null ? `, ranked ${rank}` : ''}`}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
@@ -63,7 +66,7 @@ export function PerfumeRow({ perfume, onPress, onLongPress, rank, score, subtitl
           {meta}
         </Text>
         {detailLine ? (
-          <Text style={styles.detail} numberOfLines={1}>
+          <Text style={[styles.detail, showAccords && styles.accords]} numberOfLines={1}>
             {detailLine}
           </Text>
         ) : null}
@@ -122,6 +125,8 @@ const useStyles = makeStyles((t) => ({
     fontSize: 12,
     lineHeight: 16,
     color: t.colors.amberDeep,
+  },
+  accords: {
     textTransform: 'capitalize',
   },
 }));

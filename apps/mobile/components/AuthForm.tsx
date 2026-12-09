@@ -3,6 +3,7 @@ import { ReactNode, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, TextInputProps, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, useTheme } from '@/lib/theme';
+import { webInputReset } from '@/constants/theme';
 import { Icon, IconName } from '@/components/Icon';
 import { Button } from '@/components/Button';
 import { Bottle } from '@/components/Bottle';
@@ -277,6 +278,7 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.ink,
     paddingVertical: 14,
     paddingRight: 8,
+    ...webInputReset,
   },
   inputMultiline: {
     minHeight: 96,

@@ -125,7 +125,8 @@ export default function PerfumeDetail() {
     haptic.tap();
     router.push({
       pathname: '/rank',
-      params: { perfumeId: data.id, perfumeName: data.name, replace: data.me?.status ? '1' : '0' },
+      // Want → tried upgrades in place on the API; only an existing rank must be removed first.
+      params: { perfumeId: data.id, perfumeName: data.name, replace: data.me?.status === 'tried' ? '1' : '0' },
     });
   }
 
@@ -171,7 +172,7 @@ export default function PerfumeDetail() {
 
         <View style={styles.hero}>
           <View style={styles.heroGlow} />
-          <PerfumeImage perfume={data} size={170} height={210} />
+          <PerfumeImage perfume={data} size={170} height={210} style={styles.heroImage} />
         </View>
 
         <View style={styles.titleBlock}>
@@ -291,7 +292,9 @@ export default function PerfumeDetail() {
           )}
         </View>
 
-        <PerfumeCarousel title="Similar" subtitle="Shared accords and notes" perfumes={data.similar} />
+        <View style={styles.bleed}>
+          <PerfumeCarousel title="Similar" subtitle="Shared accords and notes" perfumes={data.similar} />
+        </View>
       </ScrollView>
 
       <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
@@ -359,6 +362,12 @@ const useStyles = makeStyles((t) => ({
   hero: {
     alignItems: 'center',
     marginTop: 8,
+  },
+  heroImage: {
+    borderRadius: t.radius.l,
+  },
+  bleed: {
+    marginHorizontal: -t.spacing.gutter,
   },
   heroGlow: {
     position: 'absolute',
