@@ -9,7 +9,7 @@ import { ThemeProvider, useTheme } from '@/lib/theme';
 import { SessionProvider, useSession } from '@/lib/session';
 import { getMe } from '@/lib/api';
 import { isPlaceholderUsername } from '@/lib/username';
-import { getOnboardingSeen } from '@/lib/storage';
+import { getOnboardingSeen, subscribeOnboardingSeen } from '@/lib/storage';
 import { ToastProvider } from '@/components/Toast';
 
 SplashScreen.preventAutoHideAsync();
@@ -31,7 +31,15 @@ function AuthGate({ fontsLoaded }: { fontsLoaded: boolean }) {
   const [onboardingSeen, setOnboardingSeen] = useState<boolean | null>(null);
 
   useEffect(() => {
-    getOnboardingSeen().then(setOnboardingSeen);
+    let active = true;
+    getOnboardingSeen().then((seen) => {
+      if (active) setOnboardingSeen(seen);
+    });
+    const unsubscribe = subscribeOnboardingSeen(setOnboardingSeen);
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   // OAuth sign-ups get a placeholder username from the DB trigger; hold them on the

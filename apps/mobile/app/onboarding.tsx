@@ -1,6 +1,6 @@
 // First-launch onboarding: three swipeable cards, shown once (persisted in AsyncStorage).
 import { useRef, useState } from 'react';
-import { Dimensions, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, Text, View } from 'react-native';
+import { NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, useTheme } from '@/lib/theme';
@@ -39,7 +39,7 @@ export default function Onboarding() {
   const insets = useSafeAreaInsets();
   const [index, setIndex] = useState(0);
   const scroll = useRef<ScrollView>(null);
-  const width = Dimensions.get('window').width;
+  const { width } = useWindowDimensions();
   const last = index === CARDS.length - 1;
 
   function onScroll(e: NativeSyntheticEvent<NativeScrollEvent>) {
@@ -174,6 +174,7 @@ const useStyles = makeStyles((t) => ({
   screen: {
     flex: 1,
     backgroundColor: t.colors.paper,
+    overflow: 'hidden',
   },
   blob: {
     position: 'absolute',

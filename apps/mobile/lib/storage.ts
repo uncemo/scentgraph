@@ -14,7 +14,19 @@ export async function getOnboardingSeen(): Promise<boolean> {
   }
 }
 
+// The auth gate reads the flag once at launch; onboarding flips it mid-session, so it
+// also broadcasts the change synchronously, before the (async) write and the navigation.
+const onboardingListeners = new Set<(seen: boolean) => void>();
+
+export function subscribeOnboardingSeen(listener: (seen: boolean) => void): () => void {
+  onboardingListeners.add(listener);
+  return () => {
+    onboardingListeners.delete(listener);
+  };
+}
+
 export async function setOnboardingSeen(): Promise<void> {
+  onboardingListeners.forEach((l) => l(true));
   try {
     await AsyncStorage.setItem(KEYS.onboardingSeen, '1');
   } catch {
