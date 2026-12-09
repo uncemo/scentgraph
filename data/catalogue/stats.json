@@ -1,0 +1,304 @@
+{
+  "source_rows": {
+    "brands": 3894,
+    "perfumes": 57273,
+    "notes": 1669,
+    "perfume_notes": 503124
+  },
+  "houses_merged_on_slug": [
+    [
+      "L'acqua di Fiori",
+      "L'acqua Di Fiori"
+    ],
+    [
+      "Fragrance du Bois",
+      "Fragrance Du Bois"
+    ],
+    [
+      "Christopher DiCas",
+      "Christopher Dicas"
+    ],
+    [
+      "guess",
+      "Guess"
+    ],
+    [
+      "Str8",
+      "STR8"
+    ]
+  ],
+  "perfumes_renamed_to_disambiguate": 544,
+  "perfumes_dropped_as_duplicates": 18,
+  "dropped_examples": [
+    [
+      "bath-body-works",
+      "Japanese Cherry Blossom",
+      3527
+    ],
+    [
+      "lush",
+      "Honey I Washed the Kids",
+      8128
+    ],
+    [
+      "lush",
+      "So White",
+      62299
+    ],
+    [
+      "lush",
+      "Dirty",
+      62545
+    ],
+    [
+      "al-haramain-perfumes",
+      "Musk Al Haramain",
+      19817
+    ],
+    [
+      "kemi-blending-magic",
+      "Tempest",
+      74095
+    ],
+    [
+      "vivienne-sabo",
+      "Vivienne",
+      27559
+    ],
+    [
+      "fragonard",
+      "Jasmin",
+      66577
+    ],
+    [
+      "lush",
+      "Tramp",
+      62554
+    ],
+    [
+      "aeropostale",
+      "Maximum",
+      40436
+    ],
+    [
+      "place-des-lices",
+      "Safran Gourmand",
+      40995
+    ],
+    [
+      "lvnea",
+      "Ghost Pine",
+      52462
+    ],
+    [
+      "el-nabil",
+      "Royal Gold",
+      64855
+    ],
+    [
+      "el-nabil",
+      "Musc Blanc",
+      64848
+    ],
+    [
+      "zielinski-rozen",
+      "Black Pepper & Amber, Neroli",
+      65064
+    ],
+    [
+      "maison-louis-marie",
+      "No.12 Bousval",
+      106830
+    ],
+    [
+      "maison-louis-marie",
+      "No.13 Nouvelle Vague",
+      106831
+    ],
+    [
+      "lattafa-perfumes",
+      "Lujain",
+      109556
+    ]
+  ],
+  "renamed_examples": [
+    [
+      "guerlain",
+      "Samsara Eau de Parfum",
+      "Samsara Eau de Parfum (2021)"
+    ],
+    [
+      "antonio-banderas",
+      "Diavolo",
+      "Diavolo for Women"
+    ],
+    [
+      "gianfranco-ferre",
+      "Gianfranco Ferre",
+      "Gianfranco Ferre (1984)"
+    ],
+    [
+      "lancome",
+      "Mille et Une Roses",
+      "Mille et Une Roses (2022)"
+    ],
+    [
+      "guerlain",
+      "Mitsouko Eau de Toilette",
+      "Mitsouko Eau de Toilette (2021)"
+    ],
+    [
+      "guerlain",
+      "L'Heure Bleue Eau de Parfum",
+      "L'Heure Bleue Eau de Parfum (2021)"
+    ],
+    [
+      "calvin-klein",
+      "Contradiction",
+      "Contradiction for Men"
+    ],
+    [
+      "celine",
+      "Celine",
+      "Celine for Men"
+    ],
+    [
+      "giorgio-armani",
+      "Acqua di Gio",
+      "Acqua di Gio for Women"
+    ],
+    [
+      "giorgio-armani",
+      "Armani Mania",
+      "Armani Mania for Men"
+    ],
+    [
+      "giorgio-armani",
+      "Emporio Armani Night",
+      "Emporio Armani Night for Men"
+    ],
+    [
+      "cafe-parfums",
+      "Cafe-Cafe Puro",
+      "Cafe-Cafe Puro for Men"
+    ],
+    [
+      "cafe-parfums",
+      "Cafe-Cafe Adventure",
+      "Cafe-Cafe Adventure for Men"
+    ],
+    [
+      "dolce-gabbana",
+      "By",
+      "By for Men"
+    ],
+    [
+      "davidoff",
+      "Cool Water",
+      "Cool Water for Women"
+    ],
+    [
+      "estee-lauder",
+      "Beyond Paradise",
+      "Beyond Paradise (2015)"
+    ],
+    [
+      "estee-lauder",
+      "Intuition",
+      "Intuition (2015)"
+    ],
+    [
+      "estee-lauder",
+      "Cinnabar",
+      "Cinnabar (2015)"
+    ],
+    [
+      "estee-lauder",
+      "Tuscany Per Donna",
+      "Tuscany Per Donna (2015)"
+    ],
+    [
+      "estee-lauder",
+      "SpellBound",
+      "SpellBound (2014)"
+    ]
+  ],
+  "counts": {
+    "houses": 3889,
+    "perfumes": 57255,
+    "notes": 1666,
+    "perfume_notes": 502999
+  },
+  "coverage_pct": {
+    "year": 90.1,
+    "gender": 100.0,
+    "concentration": 4.4,
+    "image_url": 100.0,
+    "description": 100.0,
+    "accords": 99.4,
+    "rating": 100.0,
+    "tiered_notes": 76.1,
+    "flat_notes_only": 23.4,
+    "any_notes": 99.4
+  },
+  "vocab": {
+    "gender": {
+      "feminine": 21665,
+      "masculine": 9214,
+      "unisex": 26376
+    },
+    "concentration": {
+      "null": 54762,
+      "Cologne": 460,
+      "EDP": 800,
+      "EDT": 451,
+      "Parfum": 527,
+      "Extrait": 255
+    },
+    "note_family": {
+      "null": 583,
+      "aromatic": 44,
+      "fruity": 132,
+      "floral": 223,
+      "green": 117,
+      "woody": 102,
+      "powdery": 16,
+      "aquatic": 34,
+      "spicy": 52,
+      "gourmand": 228,
+      "amber": 17,
+      "musky": 19,
+      "resinous": 28,
+      "citrus": 45,
+      "leather": 8,
+      "fresh": 18
+    }
+  },
+  "seed": {
+    "houses_checked": 10,
+    "perfumes_checked": 50,
+    "houses_missing": [],
+    "perfumes_missing": {
+      "Dior / Dior Homme Intense": [
+        "Dior Homme Intense 2011 (2011)",
+        "Dior Homme Intense 2007 (2007)",
+        "Dior Homme Intense 2025 (2025)"
+      ],
+      "Chanel / No. 5": [
+        "N°5 L'EAU – Limited Edition (2024)"
+      ],
+      "Chanel / Chance": [
+        "Chance Eau Tendre (2010)",
+        "Chance Eau Fraiche (2007)",
+        "Chance Eau de Toilette (2002)",
+        "Chance Eau de Parfum (2005)"
+      ],
+      "Guerlain / Shalimar": [
+        "Shalimar Eau de Parfum (1990)",
+        "Shalimar Parfum Initial (2011)",
+        "Shalimar Souffle de Parfum (2014)",
+        "Shalimar Eau de Toilette (1925)"
+      ]
+    }
+  }
+}

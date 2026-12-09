@@ -28,3 +28,6 @@ __pycache__/
 
 # --- Private notes (project ref, test accounts, anything not for a public repo) ---
 docs/private/
+
+# Generated catalogue (110 MB; regenerate with apps/api/scripts/build_catalogue.py)
+data/catalogue/*.jsonl
