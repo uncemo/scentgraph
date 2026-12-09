@@ -6,7 +6,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ApiError, updateMe } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { normalizeUsername, suggestUsername, usernameProblem } from '@/lib/username';
-import { AuthScreen, Field, FormError, PrimaryButton } from '@/components/AuthForm';
+import { AuthScreen, Field, FormError } from '@/components/AuthForm';
+import { PillButton } from '@/components/PillButton';
 import { makeStyles } from '@/lib/theme';
 import { haptic } from '@/lib/haptics';
 
@@ -66,7 +67,7 @@ export default function ChooseUsername() {
         </View>
       ) : null}
       <FormError message={error} />
-      <PrimaryButton label="Continue" onPress={submit} loading={save.isPending} disabled={!username} />
+      <PillButton label="Continue" size="lg" fullWidth onPress={submit} loading={save.isPending} disabled={!username} style={styles.primary} />
     </AuthScreen>
   );
 }
@@ -83,8 +84,11 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.muted,
   },
   previewHandle: {
-    fontFamily: t.fonts.serif,
+    fontWeight: '700',
     fontSize: 16,
-    color: t.colors.amber,
+    color: t.colors.accent,
+  },
+  primary: {
+    marginTop: 6,
   },
 }));

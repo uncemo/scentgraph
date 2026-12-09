@@ -3,7 +3,8 @@ import { Pressable, Text } from 'react-native';
 import { Link } from 'expo-router';
 import { supabase } from '@/lib/supabase';
 import { signInWithGoogle } from '@/lib/oauth';
-import { AuthScreen, Field, FormError, GoogleButton, OrDivider, PrimaryButton } from '@/components/AuthForm';
+import { AuthScreen, Field, FormError, GoogleButton, OrDivider } from '@/components/AuthForm';
+import { PillButton } from '@/components/PillButton';
 import { makeStyles } from '@/lib/theme';
 import { haptic } from '@/lib/haptics';
 
@@ -74,7 +75,7 @@ export default function SignIn() {
         onSubmitEditing={handleSignIn}
       />
       <FormError message={error} />
-      <PrimaryButton label="Sign in" onPress={handleSignIn} loading={busy} disabled={!email || !password || googleBusy} />
+      <PillButton label="Sign in" size="lg" fullWidth onPress={handleSignIn} loading={busy} disabled={!email || !password || googleBusy} style={styles.primary} />
       <OrDivider />
       <GoogleButton label="Continue with Google" onPress={handleGoogle} loading={googleBusy} disabled={busy} />
     </AuthScreen>
@@ -91,7 +92,10 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.muted,
   },
   switchAccent: {
-    fontFamily: t.fonts.serif,
-    color: t.colors.amber,
+    fontWeight: '600',
+    color: t.colors.accent,
+  },
+  primary: {
+    marginTop: 6,
   },
 }));
