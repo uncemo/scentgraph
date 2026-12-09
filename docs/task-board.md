@@ -61,4 +61,6 @@
 - [x] 41. Mobile foundation: Beli tokens, ScoreRing/TextTabs/FilterPills/PillButton/ListRow/FeedCard/…, five-tab layout, typed v3 client, v2 aliases removed
 - [x] 42. Mobile screens: Feed, Lists, Rank, Leaderboard, Profile/user, Search, Perfume, House, Onboarding, Auth — VERIFY.md 64 ✅ / 13 ◻ / 0 ❌
 - [x] 43. Simulator screenshot pass (Expo Go, iPhone 17 Pro, Supabase data) — Feed, Lists, Search, Leaderboard, Profile, perfume page
-- [ ] 44. `/rank` session resume for sentiment change (optional polish)
+- [x] 44. `/rank` session resume for sentiment change (`change=1` → PATCH sentiment → continue session)
+- [x] 45. Sign in with Apple: native id-token flow (`lib/apple.ts`, Apple button above Google), `ios.usesAppleSignIn`, Supabase Apple provider enabled with Client IDs `host.exp.Exponent,com.uncemo.scentgraph` — needs a development build (Expo Go 57 lacks the module) and, for devices, the App ID capability on a paid Apple Developer account
+- [ ] 46. Verify the Apple sheet on the new EAS development build (simulator needs an Apple ID in Settings)

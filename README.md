@@ -95,8 +95,9 @@ API and mobile app are filled in and gitignored.
 1. Railway deploy — "Needed updates" item 3 (owner's terminal).
 2. Real device: Continue with Google, haptics, keyboard, pull-to-refresh (VERIFY.md ◻ items).
 3. Catalogue licensing decision before any public launch (task-board 37).
-4. Optional: `Change` on a ranked perfume re-ranks from scratch; a `session_id` param on
-   `/rank` would let it continue the `PATCH {sentiment}` session instead.
+4. Sign in with Apple: install the latest EAS development build on the simulator
+   (`eas build:run -p ios --latest`), sign the simulator into an Apple ID, tap *Sign in with
+   Apple*. For devices/TestFlight, enable the capability on the App ID first (see below).
 
 ## Where we left off (2026-12-09, midday — v2)
 
