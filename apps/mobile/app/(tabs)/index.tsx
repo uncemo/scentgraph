@@ -1,180 +1,289 @@
-// Search — the default tab.
-import { useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+// Explore — the default tab. Discover sections when the search is empty; filtered,
+// infinitely scrolling results when there is a query or an active filter.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
-import { searchPerfumes } from '@/lib/api';
-import { colors, radius } from '@/constants/theme';
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { getDiscover, PAGE_SIZE, searchPerfumes } from '@/lib/api';
+import { makeStyles, useTheme } from '@/lib/theme';
+import { useDebounced } from '@/lib/hooks';
+import { clearRecentSearches, getRecentSearches, pushRecentSearch } from '@/lib/storage';
+import { EMPTY_FILTERS, Filters, SORTS, activeFilterCount, filterChips, hasAnyFilter, toQuery } from '@/lib/filters';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { PerfumeRow } from '@/components/PerfumeRow';
-import { Chip } from '@/components/Chip';
+import { SearchField } from '@/components/SearchField';
+import { PerfumeRow, PERFUME_ROW_HEIGHT } from '@/components/PerfumeRow';
+import { Chip, formatCount } from '@/components/Chip';
 import { Icon } from '@/components/Icon';
+import { IconButton } from '@/components/Button';
+import { PerfumeCarousel } from '@/components/Section';
+import { FiltersSheet } from '@/components/FiltersSheet';
+import { ActionSheet } from '@/components/Sheet';
 import { EmptyView, ErrorView, ListFooterLoading, ListSkeleton } from '@/components/StateViews';
+import { Button } from '@/components/Button';
+import type { Perfume } from '@/types/api';
 
-const PAGE_SIZE = 30;
-
-function useDebounced(value: string, delayMs: number) {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const t = setTimeout(() => setDebounced(value), delayMs);
-    return () => clearTimeout(t);
-  }, [value, delayMs]);
-  return debounced;
-}
-
-export default function SearchScreen() {
+export default function ExploreScreen() {
+  const t = useTheme();
+  const styles = useStyles();
   const router = useRouter();
+  const inputRef = useRef<TextInput>(null);
   const [query, setQuery] = useState('');
-  const [focused, setFocused] = useState(false);
+  const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [sortOpen, setSortOpen] = useState(false);
+  const [recent, setRecent] = useState<string[]>([]);
   const debouncedQuery = useDebounced(query.trim(), 250);
+  const searching = debouncedQuery.length > 0 || hasAnyFilter(filters);
 
-  const {
-    data: pages,
-    isPending,
-    isError,
-    error,
-    refetch,
-    isRefetching,
-    isPlaceholderData,
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
-  } = useInfiniteQuery({
-    queryKey: ['perfumes', debouncedQuery],
-    queryFn: ({ pageParam }) => searchPerfumes({ q: debouncedQuery || undefined, limit: PAGE_SIZE, offset: pageParam }),
+  useEffect(() => {
+    getRecentSearches().then(setRecent);
+  }, []);
+
+  // Remember a search once the user has settled on it for a bit.
+  useEffect(() => {
+    if (debouncedQuery.length < 2) return;
+    const timer = setTimeout(() => pushRecentSearch(debouncedQuery).then(setRecent), 1500);
+    return () => clearTimeout(timer);
+  }, [debouncedQuery]);
+
+  const params = useMemo(() => toQuery(filters, debouncedQuery), [filters, debouncedQuery]);
+
+  const results = useInfiniteQuery({
+    queryKey: ['perfumes', params],
+    queryFn: ({ pageParam }) => searchPerfumes({ ...params, limit: PAGE_SIZE, offset: pageParam }),
     initialPageParam: 0,
-    // Offset paging: a short page means we've reached the end of the catalogue.
-    getNextPageParam: (lastPage, allPages) => (lastPage.length < PAGE_SIZE ? undefined : allPages.length * PAGE_SIZE),
-    // Keep the previous results on screen while the next query loads, so typing doesn't flash a spinner.
+    getNextPageParam: (lastPage) => lastPage.next_offset ?? undefined,
     placeholderData: keepPreviousData,
+    enabled: searching,
   });
-  const data = useMemo(() => pages?.pages.flat() ?? [], [pages]);
+  const items = useMemo(() => results.data?.pages.flatMap((p) => p.items) ?? [], [results.data]);
+  const total = results.data?.pages[0]?.total ?? null;
 
-  // Houses present in the current result set, as quick filters.
-  const houses = useMemo(() => {
-    const seen = new Map<string, number>();
-    for (const p of data) seen.set(p.house.name, (seen.get(p.house.name) ?? 0) + 1);
-    return [...seen.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name);
-  }, [data]);
+  const discover = useQuery({ queryKey: ['discover'], queryFn: getDiscover, staleTime: 5 * 60_000, enabled: !searching });
 
-  // While more pages exist we only know a lower bound, hence the "+".
-  const count = `${data.length}${hasNextPage ? '+' : ''}`;
-  const resultLabel =
-    pages == null ? null : debouncedQuery ? `${count} ${data.length === 1 && !hasNextPage ? 'match' : 'matches'}` : `${count} perfumes`;
+  const chips = filterChips(filters);
+  const filterCount = activeFilterCount(filters);
+  const sortLabel = SORTS.find((s) => s.value === (filters.sort ?? (debouncedQuery ? 'relevance' : 'popular')))?.label ?? 'Sort';
+
+  const renderItem = useCallback(
+    ({ item }: { item: Perfume }) => <PerfumeRow perfume={item} showRating onPress={() => router.push(`/perfume/${item.id}`)} />,
+    [router]
+  );
+
+  const header = (
+    <ScreenHeader
+      title="Explore"
+      subtitle={searching ? undefined : 'Find your next fragrance'}
+      right={
+        <View style={styles.filterBtnWrap}>
+          <IconButton icon="options-outline" tone={filterCount ? 'amber' : 'card'} onPress={() => setFiltersOpen(true)} accessibilityLabel={`Filters${filterCount ? `, ${filterCount} active` : ''}`} />
+          {filterCount ? (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{filterCount}</Text>
+            </View>
+          ) : null}
+        </View>
+      }
+    >
+      <SearchField ref={inputRef} value={query} onChangeText={setQuery} placeholder="Perfume, house or note" onSubmitEditing={() => debouncedQuery && pushRecentSearch(debouncedQuery).then(setRecent)} />
+    </ScreenHeader>
+  );
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader title="Search" subtitle="Find a fragrance to rank">
-        <View style={[styles.searchField, focused && styles.searchFieldFocused]}>
-          <Icon name="search" size={18} color={focused ? colors.amber : colors.muted} />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Perfume or house"
-            placeholderTextColor={colors.muted}
-            value={query}
-            onChangeText={setQuery}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
-            autoCorrect={false}
-            autoCapitalize="none"
-            returnKeyType="search"
-          />
-          {query ? (
-            <Pressable onPress={() => setQuery('')} hitSlop={10} accessibilityLabel="Clear search">
-              <Icon name="close-circle" size={18} color={colors.hairlineStrong} />
-            </Pressable>
-          ) : null}
-        </View>
-      </ScreenHeader>
+      {header}
 
-      {isPending ? (
-        <ListSkeleton />
-      ) : isError ? (
-        <ErrorView message={error.message} onRetry={refetch} />
-      ) : data.length === 0 ? (
-        <EmptyView
-          icon="search-outline"
-          title={debouncedQuery ? `Nothing for “${debouncedQuery}”` : 'No perfumes yet'}
-          hint={debouncedQuery ? 'Try another name or house.' : 'The catalogue is empty. Pull to refresh.'}
-        />
+      {searching ? (
+        <>
+          <View style={styles.resultsBar}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} keyboardShouldPersistTaps="handled">
+              <Chip
+                label={sortLabel}
+                icon="swap-vertical-outline"
+                outlined
+                onPress={() => setSortOpen(true)}
+                accessibilityLabel={`Sort: ${sortLabel}`}
+              />
+              {chips.map((c) => (
+                <Chip key={c.key} label={c.label} selected trailingIcon="close" onPress={() => setFilters((f) => c.remove(f))} accessibilityLabel={`Remove filter ${c.label}`} />
+              ))}
+              {filterCount > 1 ? <Chip label="Clear all" outlined onPress={() => setFilters(EMPTY_FILTERS)} /> : null}
+            </ScrollView>
+          </View>
+
+          {results.isPending ? (
+            <ListSkeleton />
+          ) : results.isError ? (
+            <ErrorView error={results.error} onRetry={results.refetch} />
+          ) : items.length === 0 ? (
+            <EmptyView
+              icon="search-outline"
+              title={debouncedQuery ? `Nothing for “${debouncedQuery}”` : 'No perfumes match'}
+              hint={filterCount ? 'Try removing a filter or two.' : 'Check the spelling, or try the house name.'}
+              action={filterCount ? <Button label="Clear filters" variant="secondary" size="md" onPress={() => setFilters(EMPTY_FILTERS)} /> : undefined}
+            />
+          ) : (
+            <FlatList
+              data={items}
+              keyExtractor={(item) => item.id}
+              renderItem={renderItem}
+              getItemLayout={(_, index) => ({ length: PERFUME_ROW_HEIGHT, offset: PERFUME_ROW_HEIGHT * index, index })}
+              initialNumToRender={12}
+              windowSize={7}
+              removeClippedSubviews
+              ListHeaderComponent={
+                total != null ? (
+                  <Text style={styles.resultLabel} accessibilityLiveRegion="polite">
+                    {formatCount(total)} {total === 1 ? 'perfume' : 'perfumes'}
+                  </Text>
+                ) : null
+              }
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+              refreshing={results.isRefetching && !results.isFetchingNextPage && !results.isPlaceholderData}
+              onRefresh={results.refetch}
+              onEndReached={() => {
+                if (results.hasNextPage && !results.isFetchingNextPage && !results.isPlaceholderData) results.fetchNextPage();
+              }}
+              onEndReachedThreshold={0.6}
+              ListFooterComponent={<ListFooterLoading visible={results.isFetchingNextPage} />}
+              style={results.isPlaceholderData && styles.stale}
+              contentContainerStyle={styles.list}
+            />
+          )}
+        </>
       ) : (
-        <FlatList
-          data={data}
-          keyExtractor={(item) => item.id}
-          renderItem={({ item }) => <PerfumeRow perfume={item} onPress={() => router.push(`/perfume/${item.id}`)} />}
-          ListHeaderComponent={
-            <View>
-              {houses.length > 1 ? (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.chips}
-                  keyboardShouldPersistTaps="handled"
-                >
-                  {houses.map((h) => (
-                    <Chip key={h} label={h} selected={debouncedQuery.toLowerCase() === h.toLowerCase()} onPress={() => setQuery(query.toLowerCase() === h.toLowerCase() ? '' : h)} />
-                  ))}
-                </ScrollView>
-              ) : null}
-              {resultLabel ? <Text style={styles.resultLabel}>{resultLabel}</Text> : null}
-            </View>
-          }
+        <ScrollView
+          contentContainerStyle={styles.discover}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
-          refreshing={isRefetching && !isFetchingNextPage && !isPlaceholderData}
-          onRefresh={refetch}
-          onEndReached={() => {
-            if (hasNextPage && !isFetchingNextPage && !isPlaceholderData) fetchNextPage();
-          }}
-          onEndReachedThreshold={0.5}
-          ListFooterComponent={<ListFooterLoading visible={isFetchingNextPage} />}
-          style={isPlaceholderData && styles.stale}
-          contentContainerStyle={styles.list}
-        />
+          refreshControl={undefined}
+        >
+          {recent.length > 0 ? (
+            <View style={styles.recent}>
+              <View style={styles.recentHead}>
+                <Text style={styles.recentTitle}>Recent</Text>
+                <Pressable
+                  onPress={() => clearRecentSearches().then(() => setRecent([]))}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear recent searches"
+                >
+                  <Text style={styles.recentClear}>Clear</Text>
+                </Pressable>
+              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} keyboardShouldPersistTaps="handled">
+                {recent.map((r) => (
+                  <Chip key={r} label={r} icon="time-outline" outlined onPress={() => setQuery(r)} />
+                ))}
+              </ScrollView>
+            </View>
+          ) : null}
+
+          {discover.isError ? (
+            <ErrorView compact error={discover.error} onRetry={discover.refetch} />
+          ) : (
+            <>
+              <PerfumeCarousel title="Trending" subtitle="Most ranked this month" perfumes={discover.data?.trending} loading={discover.isPending} ranked />
+              <PerfumeCarousel title="Top rated" subtitle="Community favourites" perfumes={discover.data?.top_rated} loading={discover.isPending} />
+              <PerfumeCarousel title="New releases" subtitle="Fresh from the houses" perfumes={discover.data?.new_releases} loading={discover.isPending} />
+              {(discover.data?.accords ?? []).map((row) => (
+                <PerfumeCarousel
+                  key={row.accord}
+                  title={`Smells like ${row.accord}`}
+                  perfumes={row.perfumes}
+                  actionLabel="See all"
+                  onAction={() => setFilters({ ...EMPTY_FILTERS, accord: row.accord })}
+                />
+              ))}
+              {!discover.isPending &&
+              discover.data &&
+              discover.data.trending.length + discover.data.top_rated.length + discover.data.new_releases.length === 0 ? (
+                <EmptyView compact icon="compass-outline" title="Nothing to discover yet" hint="Search for a perfume or house above." />
+              ) : null}
+            </>
+          )}
+
+          <View style={styles.browse}>
+            <Text style={styles.browseTitle}>Browse</Text>
+            <View style={styles.browseGrid}>
+              <BrowseTile icon="business-outline" label="Houses" onPress={() => setFiltersOpen(true)} />
+              <BrowseTile icon="female-outline" label="Feminine" onPress={() => setFilters({ ...EMPTY_FILTERS, gender: 'feminine' })} />
+              <BrowseTile icon="male-outline" label="Masculine" onPress={() => setFilters({ ...EMPTY_FILTERS, gender: 'masculine' })} />
+              <BrowseTile icon="people-outline" label="Unisex" onPress={() => setFilters({ ...EMPTY_FILTERS, gender: 'unisex' })} />
+              <BrowseTile icon="time-outline" label="This decade" onPress={() => setFilters({ ...EMPTY_FILTERS, yearFrom: 2020, yearTo: null, sort: 'newest' })} />
+              <BrowseTile icon="people-circle-outline" label="People" onPress={() => router.push('/users')} />
+            </View>
+          </View>
+        </ScrollView>
       )}
+
+      <FiltersSheet visible={filtersOpen} onClose={() => setFiltersOpen(false)} value={filters} onApply={setFilters} hasQuery={debouncedQuery.length > 0} />
+      <ActionSheet
+        visible={sortOpen}
+        onClose={() => setSortOpen(false)}
+        title="Sort by"
+        actions={SORTS.filter((s) => !s.needsQuery || debouncedQuery.length > 0).map((s) => ({
+          label: s.label,
+          icon: s.value === (filters.sort ?? (debouncedQuery ? 'relevance' : 'popular')) ? 'checkmark-circle' : 'ellipse-outline',
+          onPress: () => setFilters((f) => ({ ...f, sort: s.value })),
+        }))}
+      />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+function BrowseTile({ icon, label, onPress }: { icon: React.ComponentProps<typeof Icon>['name']; label: string; onPress: () => void }) {
+  const t = useTheme();
+  const styles = useStyles();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.tile, pressed && { backgroundColor: t.colors.amberTint }]}>
+      <Icon name={icon} size={20} color={t.colors.amber} />
+      <Text style={styles.tileLabel}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const useStyles = makeStyles((t) => ({
   screen: {
     flex: 1,
-    backgroundColor: colors.paper,
+    backgroundColor: t.colors.paper,
   },
-  searchField: {
-    flexDirection: 'row',
+  filterBtnWrap: {
+    position: 'relative',
+  },
+  badge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: t.colors.ink,
     alignItems: 'center',
-    gap: 10,
-    borderWidth: 1.5,
-    borderColor: colors.hairline,
-    backgroundColor: colors.card,
-    borderRadius: radius.m,
-    paddingHorizontal: 14,
-    height: 50,
+    justifyContent: 'center',
+    paddingHorizontal: 4,
   },
-  searchFieldFocused: {
-    borderColor: colors.amber,
+  badgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: t.colors.onInk,
   },
-  searchInput: {
-    flex: 1,
-    fontSize: 16,
-    color: colors.ink,
-    paddingVertical: 0,
+  resultsBar: {
+    paddingBottom: 4,
   },
   chips: {
-    paddingHorizontal: 20,
+    paddingHorizontal: t.spacing.gutter,
     gap: 8,
     paddingBottom: 4,
+    alignItems: 'center',
   },
   resultLabel: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 4,
-    fontSize: 12,
-    fontWeight: '600',
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-    color: colors.muted,
+    paddingHorizontal: t.spacing.gutter,
+    paddingTop: 8,
+    paddingBottom: 6,
+    ...t.type.eyebrow,
+    color: t.colors.muted,
   },
   list: {
     paddingBottom: 24,
@@ -182,4 +291,57 @@ const styles = StyleSheet.create({
   stale: {
     opacity: 0.6,
   },
-});
+  discover: {
+    paddingBottom: 32,
+  },
+  recent: {
+    marginTop: 4,
+  },
+  recentHead: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    paddingHorizontal: t.spacing.gutter,
+    marginBottom: 8,
+  },
+  recentTitle: {
+    ...t.type.eyebrow,
+    color: t.colors.muted,
+  },
+  recentClear: {
+    fontSize: 13,
+    color: t.colors.amber,
+  },
+  browse: {
+    marginTop: t.spacing.xl,
+    paddingHorizontal: t.spacing.gutter,
+  },
+  browseTitle: {
+    ...t.type.h2,
+    color: t.colors.ink,
+    marginBottom: 12,
+  },
+  browseGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  tile: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 48,
+    paddingHorizontal: 14,
+    borderRadius: t.radius.m,
+    backgroundColor: t.colors.card,
+    borderWidth: 1,
+    borderColor: t.colors.hairline,
+    flexGrow: 1,
+    flexBasis: '45%',
+  },
+  tileLabel: {
+    fontFamily: t.fonts.serif,
+    fontSize: 15,
+    color: t.colors.ink,
+  },
+}));
