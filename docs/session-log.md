@@ -122,6 +122,31 @@ device.
    may be null. Nested `house` objects inside a perfume don't need `perfume_count`.
 4. `/me/stats` `top_houses[].house` is treated as a display name, not a slug.
 
+**Verification pass (same day, Supabase back, full catalogue on :8000)** — every item in
+`apps/mobile/VERIFY.md` now carries ✅/◻ with notes; 47 verified, 11 not verifiable without a
+device tap or a fresh account, 0 known broken. Walked through on web (Chrome, dark, 430 px
+column, test account `e2e_claude`) and screenshotted on the iPhone 17 Pro simulator (light).
+- **Fixed** (`4e992e5`, `4de899d`, `732ce1c`): onboarding → sign-in bounced back to onboarding
+  (auth gate read the seen flag once; storage now broadcasts it); nested `<button>` React
+  errors on web from `PickerRow`'s clear × and rows with a trailing ⋯ button; picker search not
+  focusing; browser focus ring on inputs; review snippets title-cased; Explore title jumping
+  when the subtitle disappeared during search; Similar carousel double-indented and square
+  hero image on detail; rank done copy counting the new entry ("1 of 4" for a list of 3);
+  want → rank deleted the row first although the API upgrades in place; Remove in My Perfumes
+  had no confirmation; onboarding/auth decoration overflowing the screen.
+- **PKCE WebCrypto** (`e02aaa3`): `lib/polyfills.ts` fills `crypto.getRandomValues` /
+  `randomUUID` / `subtle.digest` from `expo-crypto`; a throwaway route on the simulator printed
+  auth-js's `hasCryptoSupport === true` and a correct SHA-256, so the "WebCrypto API is not
+  supported" warning cannot fire on Hermes any more. Google sign-in itself still needs a real
+  tap.
+- **For the API agent, not mobile:** `/discover` Trending ≈ Top rated and every "Smells like …"
+  row starts with the same perfumes; `GET /perfumes?accord=woody` matches 37k of 57k rows and
+  `accord=powdery` returns the same first page — the accord filter looks like a substring/any
+  match rather than a main-accord match.
+- Harness notes: Chrome window can't be resized by the extension, so the phone column is CSS
+  injected into `#root`; the dev-only "Multiple GoTrueClient instances" warning appears after
+  fast refresh of `lib/supabase.ts`, not on a cold load.
+
 ## 2026-10-13/14 — One private repo, Google provider configured, username picker
 
 **Done**
