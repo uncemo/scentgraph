@@ -3,6 +3,94 @@
 Short notes per working session. Newest first. Anything a future session needs to know that
 the code and git history don't already say.
 
+## api — 2026-12-09 (v3 Beli)
+
+Backend half of `docs/plan-2026-12-09b.md`. Tests: **60 on SQLite (+6 skipped), 66 with
+`TEST_DATABASE_URL`** (was 43 + 4). Commits 9d8d558 → 1cb4c7f plus this log entry; not pushed.
+
+**Shipped**
+- `supabase/migrations/0004_beli.sql` exactly as the contract, plus RLS on `feed_likes` (public
+  read, own insert/delete) to match the other tables. Applied locally (`local_db.sh`) and
+  verified complete on Supabase (ledger says the lead's run at 16:03 UTC applied it first; my
+  `psql -1` re-run rolled back harmlessly). `scentgraph_test` rebuilds from all four migrations.
+- `app/services/ranking.py` rewritten: bucketed binary search (`lo`/`hi` are indexes *within*
+  the sentiment bucket; `rank_sessions.sentiment` names the bucket), `bucket_start` = rows in
+  higher buckets + 1, `compute_score(position_in_bucket, bucket_size, sentiment)`, `too_tough`,
+  `unrank` (see "contract notes"). Pre-migration rows/sessions with NULL sentiment count as
+  `liked` everywhere (`normalise_sentiment`), and `recompute_scores` heals them.
+- `POST /me/perfumes` (tried) takes `sentiment`; omitted → `liked` + a WARNING log line (v2 build
+  keeps working). `POST /rank/{id}/answer` takes `{"winner_id"}` **or** `{"too_tough": true}`
+  (both/neither → 422). `RankProgress` gained `sentiment`. `PATCH /me/perfumes/{id}` body is now
+  `{review?, sentiment?}` (empty → 422): review-only → `UserPerfumeOut`; a changed sentiment →
+  re-rank, response is `RankProgress`.
+- New: `GET /me/recs` (taste = accords + notes of the top-10 by score, weighted by frequency;
+  Postgres raw SQL on the GIN `&&` index, Python twin for SQLite; padded with Bayesian
+  top-rated then most-voted so the page is always full), `GET /leaderboard` (SQL `rank()`
+  window, ties share, `me` always present, everyone includes 0-tried users so a new user sees
+  their row), `GET /lists/featured` + `/{slug}` (ids cached 5 min per slug, caller state live,
+  empty lists omitted from the index, unknown slug 404), `GET /users/{username}/stats`,
+  `POST/DELETE /feed/{event_id}/like` (idempotent 204; POST on unknown event 404).
+- `GET /perfumes/{id}`: `friends` block (people I follow who tried it; avg, count, top 3 by
+  score) and `me.sentiment`. `GET /feed` items: `score`/`sentiment`/`review` from the actor's
+  *current* `user_perfumes` row (payload fallback when they removed it), `likes`, `liked_by_me`,
+  `wanted_count`, `perfume.house_name` (computed field; `image_url` was already there).
+  Enrichment is four batched queries per page, not per item.
+- Shared services: `services/curation.py` (Bayesian `top_rated(limit, where)`, `trending`,
+  `new_releases`) now backs `/discover`, lists and recs; `services/stats.py` backs both stats
+  endpoints. `/discover` output unchanged (tests untouched and green).
+
+**Contract notes (mobile agents, read this)**
+- Score formula: steps of `range / bucket_size` from the top of the range, half-up to 0.1. So one
+  liked perfume = 10.0, three liked = 10.0 / 9.0 / 8.0, one fine = 6.9, one disliked = 3.9; the
+  bottom of a range is approached, not hit. Buckets never overlap.
+- Sentiment change keeps the row: while the new rank session is open the perfume sits in the
+  **want** list (status `want`, `sentiment` = new bucket, review kept). Finishing the session
+  upgrades it in place (same `id`, `created_at`, `review`). An abandoned session therefore
+  leaves it in Want to try; ⊕ on it later ranks it normally. `PATCH` with the *same* sentiment
+  is a no-op update (row returned, no session).
+- `PATCH /me/perfumes/{id}` on a **want** row with `sentiment` = "mark tried" (same as POST tried).
+- `UserSummary` = `{id, username, display_name, avatar_url}`. `FriendsBlock.top[]` =
+  `{username, display_name, avatar_url, score}`. Anonymous callers get
+  `friends: {avg_score: null, count: 0, top: []}`.
+- `/lists/featured` omits lists that are empty for the current catalogue (e.g. `new-this-year`
+  when nothing from this/last year exists); `/{slug}` for a known slug always answers, even
+  with `items: []`.
+- `/me/recs` fallback when nothing ranked = Bayesian top-rated (same order as `/discover`).
+
+**Verified with curl against :8000 (Supabase catalogue), trimmed**
+```
+POST /me/perfumes {Sauvage, tried, liked}            → {"done":true,"sentiment":"liked","rank_position":1,"score":10.0}
+POST /me/perfumes {Aventus, tried, liked}            → {"done":false,"sentiment":"liked","a":"Aventus","b":"Sauvage"}
+POST /rank/{sid}/answer {"too_tough":true}           → {"done":true,"rank_position":1,"score":10.0}
+POST /me/perfumes {Bleu, tried, fine}                → {"done":true,"sentiment":"fine","rank_position":3,"score":6.9}
+POST /me/perfumes {Invictus, tried, disliked}        → {"done":true,"sentiment":"disliked","rank_position":4,"score":3.9}
+POST /me/perfumes {Baccarat, tried} (no sentiment)   → {"done":false,"sentiment":"liked",...} + 1 WARNING in api.log
+GET  /me/perfumes?status=tried                       → Aventus liked #1 10.0 · Sauvage liked #2 8.5 · Bleu fine #3 6.9 · Invictus disliked #4 3.9
+PATCH /me/perfumes/{Bleu} {"sentiment":"liked","review":"office staple"} → {"done":false,"sentiment":"liked","b":"Sauvage"}; list = Aventus 10.0 · Sauvage 8.5 · Invictus 3.9
+PATCH /me/perfumes/{Sauvage} {"review":"blue classic"} → {"status":"tried","sentiment":"liked","rank_position":2,"review":"blue classic"}
+GET  /perfumes/{Sauvage} (as follower)               → "friends":{"avg_score":8.5,"count":1,"top":[{"username":"alice",...,"score":8.5}]},"me":null
+GET  /leaderboard?scope=friends                      → items [alice #1 3, api_smoke #2 0], me {"rank":2,"tried_count":0}
+GET  /me/recs?limit=8 (alice)                        → Club de Nuit Intense Man …, Sauvage Very Cool Spray, I Am The King, … (174 ms)
+GET  /me/recs?limit=5 (nothing ranked)               → Le Male Le Parfum, Stronger With You Intensely, Le Male Elixir, …
+GET  /feed?limit=3                                   → {"type":"reviewed","u":"alice","p":"Sauvage","house":"Dior","score":8.5,"sentiment":"liked","review":"blue classic","likes":0,"liked_by_me":false,"wanted_count":0} …
+POST /feed/{id}/like ×2                              → 204, 204; feed shows likes 1, liked_by_me true (false for alice); DELETE → 204
+GET  /lists/featured                                 → 10 lists (top-rated 25, trending 25, 8× best-* 15, new-this-year 25), tried_count per caller; cold 98 ms, cached 5 ms
+GET  /lists/featured/best-woody                      → {"title":"Best woody","n":15,"first":[Le Male Le Parfum, Dior Homme Intense 2011, La Nuit de l'Homme]}
+GET  /lists/featured/nope                            → 404
+GET  /users/alice/stats                              → {"tried":3,"want":1,"followers":1,"top_accords":["citrus","woody","amber"],"top_houses":["Creed","Dior","Rabanne"],"comparisons":2}
+GET  /discover                                       → unchanged shape, 124 ms
+```
+Test data removed afterwards (alice's rows, the throwaway `api_smoke` auth user). One
+pre-existing row — alice's `want` for Sauvage from the lead's 13:12 UTC smoke test — was swept
+up by my cleanup and re-inserted from its feed event (new row id, same perfume/timestamps).
+
+**Open**
+- Only one profile exists on Supabase (seed `alice`); the `e2e_*` accounts from
+  `docs/private/notes.md` are gone since the 0003 reset. Mobile verification needs them recreated.
+- Recs rank by accord/note overlap first, popularity second; obscure clones can appear mid-list
+  once overlap ties. Fine for v3; revisit with a popularity weight if it reads badly on device.
+- Dev API on :8000 was restarted (pid 25168, no `--reload`): restart again after code changes.
+
 ## 2026-12-09 — lead (multi-agent v2 build)
 
 **Done**
