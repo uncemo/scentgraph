@@ -516,3 +516,48 @@ rated), perfume page (Sauvage), house page (Dior: sort, 4 pages). Counts in VERI
 - The session that was in the harness at the start belonged to a deleted profile; it was removed
   from localStorage (tab 8082 shared between agents) so sign-up could be reached.
 - `AuthForm.AuthScreen` still draws two tinted blobs behind the auth screens; spec says plain white.
+
+## mobile-screens-a — 2026-12-09 (v3 Beli)
+
+**Done** (commits 05089bf, 2cbd8f1, 5da3fde, 358a0fc, fe08412 + fixes/VERIFY commit; nothing pushed)
+- `app/rank.tsx` rewritten: `/rank?perfume_id=` (old `perfumeId` still accepted) → step 1 "How was it?"
+  (three sentiment buttons, `components/rank/SentimentButtons`), step 2 bucketed comparisons with the
+  bucket label, two `CompareCard`s side by side, "Too tough to call" → `answerRank(s, {too_tough:true})`,
+  step 3 ScoreRing + "Ranked #n of N" + notes (`updateMyPerfume(id, {review})`) + Done. Already-ranked
+  perfume: POST 409 → `PATCH {sentiment}` (RankStep) → same sentiment returns a row → remove + re-add.
+  Haptics on every step; invalidates myPerfumes/feed/me/myStats/user/userPerfumes/perfume/leaderboard/
+  recs/featuredLists/featuredList on completion.
+- `(tabs)/lists.tsx` (replaces `my-perfumes.tsx`, deleted): "MY LISTS" + count, TextTabs Tried / Want to try /
+  Recs (`/me/recs`), `?tab=` deep link, `components/lists/ListFilterBar` (sort / gender / concentration pickers,
+  client-side in `listFilters.ts`), ListRows with rank + ScoreRing, ⊕ on Want rows → rank flow, bookmark on
+  Recs → want, long-press → Change how it was / Edit notes / Move to Want / Remove (confirmation).
+- `(tabs)/feed.tsx` + `components/feed/FeedTop`: search lookalike, pill row, Featured lists carousel,
+  "Your feed" FeedCards with optimistic like/unlike (rollback + toast), Rank ⊕, Save; cursor paging;
+  empty state → Find people + "People to follow". New `app/list/[slug].tsx` featured-list screen.
+- `(tabs)/leaderboard.tsx`: Friends / Everyone, UserRows with rank + "N ranked", own row highlighted and
+  pinned under the list. `(tabs)/profile.tsx` + `app/user/[username]/*` + `users.tsx` on the shared
+  `components/profile/ProfilePage` (avatar, name, @handle, bio, StatsRow, leaderboard line, Scent profile
+  chips, ranked rows); own profile keeps edit/settings/sign-out behind the "…" header action.
+- `components/lists/usePerfumeActions.ts`: shared rank / save-to-want / remove with toasts + invalidation.
+
+**Verified**: tsc green; harness walk light + dark recorded in `apps/mobile/VERIFY.md` "v3 screens-a".
+Fixed on the way: `EmptyState compact` collapses on web (flex: 0 → flex-basis 0) — screens pass
+`flexBasis: 'auto'`; Profile tab stuck on its skeleton when `/me` errors.
+
+**Blocked / needs the lead**
+- Test data: Supabase has the `e2e_claude` *auth* user (sign-in works, token obtained) but no `profiles`
+  row → `/me` and `/leaderboard` 404, every write 500s (FK). `e2e_alice` / `e2e_bob` auth users do not
+  exist ("Invalid login credentials"). Sign-up for the existing e2e_claude email is impossible, and the
+  permission classifier blocked me from reading the shared dev password for alice, so I could not
+  recreate the accounts. Needed: insert a `profiles` row for e2e_claude's auth uid (or delete the auth
+  user and sign up again), create e2e_alice via sign-up, give her ~6 ranked perfumes + a review, follow
+  from e2e_claude. Then re-walk the ◻ items in VERIFY.md (feed cards, rank comparisons, lists rows,
+  leaderboard rows, profile data). No accidental data was written (the one test POST returned 500).
+- Layout (`(tabs)/_layout.tsx`): remove `<Tabs.Screen name="my-perfumes" …/>` (file deleted).
+- Foundation: `EmptyState` `compact` should use `flexGrow: 0` (or `flexBasis: 'auto'`) instead of `flex: 0`;
+  `FollowButton` still renders the v2 `Button` (fine visually). `ScoreRing` text for 10.0 reads "10".
+- screens-b: `perfume/[id].tsx` still pushes `/rank` with `perfumeId/perfumeName/replace` — accepted,
+  but the v3 contract is `{ perfume_id, name? }` (no `replace`; the flow handles re-ranks itself), and
+  its "View" toast action navigates to `/my-perfumes` → should be `/lists?tab=want`.
+- API: a 500 response carries no CORS headers, so the web client sees a network error instead of the
+  status (shows as "No connection" in the UI).

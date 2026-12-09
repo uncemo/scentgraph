@@ -113,20 +113,21 @@ export default function ProfileTab() {
 
   const header = <Header title="Profile" right={<HeaderButton icon="ellipsis-horizontal" accessibilityLabel="More" onPress={() => setMenuOpen(true)} />} />;
 
-  if (me.isPending || (full.isPending && !full.isError)) {
-    return (
-      <View style={styles.screen}>
-        {header}
-        <ProfileSkeleton />
-      </View>
-    );
-  }
+  // `full` is disabled (and therefore "pending") until /me resolves, so check /me's error first.
   if (me.isError || full.isError) {
     const q = me.isError ? me : full;
     return (
       <View style={styles.screen}>
         {header}
         <ErrorView error={q.error} onRetry={q.refetch} />
+      </View>
+    );
+  }
+  if (me.isPending || full.isPending) {
+    return (
+      <View style={styles.screen}>
+        {header}
+        <ProfileSkeleton />
       </View>
     );
   }

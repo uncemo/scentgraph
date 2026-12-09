@@ -149,6 +149,7 @@ export function ProfilePage({ profile, self, ranked, rankedLoading, rankedError,
         rankedLoading || rankedError ? null : (
           <EmptyState
             compact
+            style={styles.emptyFix}
             icon="add-circle-outline"
             title={self ? 'Nothing ranked yet' : `${name} hasn't ranked anything yet`}
             body={self ? 'Perfumes you rank show up here, best first.' : undefined}
@@ -237,6 +238,10 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 6,
+  },
+  // EmptyState `compact` → flex: 0 → RN-web flex-basis 0: the box collapses to its padding without this.
+  emptyFix: {
+    flexBasis: 'auto',
   },
   listHead: {
     flexDirection: 'row',

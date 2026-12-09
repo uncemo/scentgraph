@@ -100,7 +100,7 @@ export default function Feed() {
             <ErrorView compact error={feed.error} onRetry={feed.refetch} />
           ) : (
             <View>
-              <EmptyState compact icon="people-outline" title="Your feed is quiet" body="Follow a few people to see what they rank and write. Or rank something yourself to get the ball rolling." actionLabel="Find people" onAction={() => router.push('/users')} />
+              <EmptyState compact style={styles.emptyFix} icon="people-outline" title="Your feed is quiet" body="Follow a few people to see what they rank and write. Or rank something yourself to get the ball rolling." actionLabel="Find people" onAction={() => router.push('/users')} />
               {people.data && people.data.length > 0 ? (
                 <View>
                   <Text style={styles.suggestTitle}>People to follow</Text>
@@ -125,6 +125,10 @@ const useStyles = makeStyles((t) => ({
   },
   list: {
     paddingBottom: 24,
+  },
+  // EmptyState `compact` sets flex: 0, which RN-web turns into flex-basis 0 → the box collapses to its padding.
+  emptyFix: {
+    flexBasis: 'auto',
   },
   suggestTitle: {
     ...t.type.h3,

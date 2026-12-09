@@ -11,19 +11,22 @@ interface ListFilterBarProps {
   onChange: (next: ListFilters) => void;
   /** Sorts offered for this tab (Want to try has no score). */
   sorts: ListSort[];
+  /** Label overrides, e.g. `score` → "Recommended" on the Recs tab. */
+  labels?: Partial<Record<ListSort, string>>;
 }
 
 type Picker = 'sort' | 'gender' | 'concentration' | null;
 
-export function ListFilterBar({ value, onChange, sorts }: ListFilterBarProps) {
+export function ListFilterBar({ value, onChange, sorts, labels }: ListFilterBarProps) {
   const [picker, setPicker] = useState<Picker>(null);
   const defaultSort = sorts[0] ?? 'score';
   const count = activeFilterCount(value, defaultSort);
+  const label = (s: ListSort) => labels?.[s] ?? sortLabel[s];
   return (
     <>
       <FilterPills>
         <FilterIconPill count={count} onPress={() => onChange({ ...defaultFilters, sort: defaultSort })} accessibilityLabel={count ? `Clear ${count} filters` : 'Filters'} icon={count ? 'close' : 'options-outline'} />
-        <FilterPill label={sortLabel[value.sort]} icon="swap-vertical-outline" chevron active={value.sort !== defaultSort} onPress={() => setPicker('sort')} accessibilityLabel={`Sort: ${sortLabel[value.sort]}`} />
+        <FilterPill label={label(value.sort)} icon="swap-vertical-outline" chevron active={value.sort !== defaultSort} onPress={() => setPicker('sort')} accessibilityLabel={`Sort: ${label(value.sort)}`} />
         <FilterPill
           label={value.gender ? capitalize(value.gender) : 'Gender'}
           chevron
@@ -44,7 +47,7 @@ export function ListFilterBar({ value, onChange, sorts }: ListFilterBarProps) {
         visible={picker === 'sort'}
         onClose={() => setPicker(null)}
         title="Sort by"
-        actions={sorts.map((s) => ({ label: sortLabel[s], icon: value.sort === s ? 'checkmark-circle' : 'ellipse-outline', onPress: () => onChange({ ...value, sort: s }) }))}
+        actions={sorts.map((s) => ({ label: label(s), icon: value.sort === s ? 'checkmark-circle' : 'ellipse-outline', onPress: () => onChange({ ...value, sort: s }) }))}
       />
       <ActionSheet
         visible={picker === 'gender'}
