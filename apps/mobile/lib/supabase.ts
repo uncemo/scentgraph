@@ -1,5 +1,6 @@
 // Supabase is used for AUTH ONLY. All data goes through the FastAPI backend (lib/api.ts).
 import 'react-native-url-polyfill/auto';
+import '@/lib/polyfills';
 import { createClient } from '@supabase/supabase-js';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
