@@ -44,11 +44,23 @@ class ProfileUpdate(BaseModel):
         return value
 
 
+class UserSummary(BaseModel):
+    """The compact user shape nested in leaderboard rows and friends blocks."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    username: str
+    display_name: str | None
+    avatar_url: str | None
+
+
 class UserPerfumeOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
     status: str
+    sentiment: str | None = None  # 'liked' | 'fine' | 'disliked' for tried rows
     rank_position: int | None
     score: float | None
     review: str | None
@@ -89,3 +101,19 @@ class MyStats(BaseModel):
     top_houses: list[NamedCount]
     top_notes: list[NamedCount]
     comparisons: int
+
+
+class LeaderboardRow(BaseModel):
+    rank: int
+    user: UserSummary
+    tried_count: int
+
+
+class LeaderboardMe(BaseModel):
+    rank: int
+    tried_count: int
+
+
+class LeaderboardOut(BaseModel):
+    items: list[LeaderboardRow]
+    me: LeaderboardMe

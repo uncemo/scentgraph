@@ -9,17 +9,19 @@ from app.auth import get_current_user, get_optional_user
 from app.db import get_db
 from app.main import app
 from app.models import Base, House, Note, Perfume, PerfumeNote, Profile
-from app.routers import discover
+from app.routers import discover, lists
 
 USER_ID = uuid.uuid4()
 OTHER_USER_ID = uuid.uuid4()
 
 
 @pytest.fixture(autouse=True)
-def _fresh_discover_cache():
+def _fresh_caches():
     discover.reset_cache()
+    lists.reset_cache()
     yield
     discover.reset_cache()
+    lists.reset_cache()
 
 
 @pytest.fixture

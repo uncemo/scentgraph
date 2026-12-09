@@ -206,3 +206,72 @@ async def _similar_python(db: AsyncSession, perfume: Perfume, limit: int) -> lis
 def ordered_by_ids(perfumes: Sequence[Perfume], ids: Sequence[UUID]) -> list[Perfume]:
     by_id = {p.id: p for p in perfumes}
     return [by_id[i] for i in ids if i in by_id]
+
+
+# --- Recommendations ---------------------------------------------------------
+# Taste = the accords and notes of the user's best perfumes, weighted by how often each occurs
+# among them. Candidates must share at least one preferred accord (GIN-indexed `&&`); they are
+# ordered by summed accord weight, then summed note weight, then popularity.
+_RECS_SQL = """
+    with pref_accords as (select * from unnest(:accords ::text[], :accord_w ::int[]) as t(accord, w)),
+    pref_notes as (select * from unnest(:note_ids ::uuid[], :note_w ::int[]) as t(note_id, w)),
+    cand as (
+      select p.id, p.rating_count,
+             (select coalesce(sum(pa.w), 0) from pref_accords pa where pa.accord = any (p.accords))
+               as accord_score
+        from perfumes p
+       where p.accords && :accords ::text[]
+         and p.id <> all (:exclude ::uuid[])
+    ),
+    sn as (
+      select pn.perfume_id, sum(pnw.w) as note_score
+        from perfume_notes pn
+        join pref_notes pnw on pnw.note_id = pn.note_id
+        join cand c on c.id = pn.perfume_id
+       group by pn.perfume_id
+    )
+    select c.id
+      from cand c left join sn on sn.perfume_id = c.id
+     order by c.accord_score desc, coalesce(sn.note_score, 0) desc,
+              c.rating_count desc nulls last, c.id
+     limit :limit
+"""
+
+
+async def recommend_ids(
+    db: AsyncSession,
+    accord_weights: dict[str, int],
+    note_weights: dict[UUID, int],
+    exclude: list[UUID],
+    limit: int,
+) -> list[UUID]:
+    """Perfumes (not in `exclude`) that best match the weighted accords/notes, best first."""
+    if not accord_weights:
+        return []
+    if is_postgres(db):
+        params = {
+            "accords": list(accord_weights), "accord_w": list(accord_weights.values()),
+            "note_ids": list(note_weights), "note_w": list(note_weights.values()),
+            "exclude": exclude, "limit": limit,
+        }
+        return [row[0] for row in await db.execute(text(_RECS_SQL), params)]
+
+    rows = (await db.execute(select(Perfume.id, Perfume.accords, Perfume.rating_count))).all()
+    excluded = set(exclude)
+    note_rows = await db.execute(
+        select(PerfumeNote.perfume_id, PerfumeNote.note_id).where(
+            PerfumeNote.note_id.in_(list(note_weights) or [None])
+        )
+    )
+    note_score: Counter[UUID] = Counter()
+    for pid, nid in note_rows:
+        note_score[pid] += note_weights[nid]
+    scored = []
+    for pid, accords, rating_count in rows:
+        if pid in excluded:
+            continue
+        accord_score = sum(accord_weights.get(a, 0) for a in accords or [])
+        if accord_score:
+            scored.append((-accord_score, -note_score[pid], -(rating_count or 0), str(pid), pid))
+    scored.sort(key=lambda row: row[:4])
+    return [row[4] for row in scored[:limit]]

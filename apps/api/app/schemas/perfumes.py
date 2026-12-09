@@ -69,9 +69,25 @@ class MyPerfumeStatus(BaseModel):
     """The caller's own relationship to a perfume (null when not in their lists)."""
 
     status: str  # 'tried' | 'want'
+    sentiment: str | None = None  # 'liked' | 'fine' | 'disliked' when tried
     rank_position: int | None
     score: float | None
     review: str | None
+
+
+class FriendScore(BaseModel):
+    username: str
+    display_name: str | None
+    avatar_url: str | None
+    score: float
+
+
+class FriendsBlock(BaseModel):
+    """What the people the caller follows think of this perfume (empty when anonymous)."""
+
+    avg_score: float | None = None
+    count: int = 0
+    top: list[FriendScore] = []
 
 
 class PerfumeDetail(PerfumeOut):
@@ -81,6 +97,37 @@ class PerfumeDetail(PerfumeOut):
     stats: PerfumeStats
     similar: list[PerfumeOut] = []
     me: MyPerfumeStatus | None = None
+    friends: FriendsBlock = FriendsBlock()
+
+
+class PerfumeWithStatus(PerfumeOut):
+    """A perfume plus the caller's relationship to it (null when anonymous / not listed)."""
+
+    me_status: str | None = None  # 'tried' | 'want' | None
+
+
+class RecsOut(BaseModel):
+    items: list[PerfumeOut]
+
+
+class FeaturedListSummary(BaseModel):
+    slug: str
+    title: str
+    subtitle: str
+    perfume_count: int
+    tried_count: int  # how many of them the caller has tried (0 when anonymous)
+    cover_image_url: str | None
+
+
+class FeaturedListsOut(BaseModel):
+    items: list[FeaturedListSummary]
+
+
+class FeaturedListDetail(BaseModel):
+    slug: str
+    title: str
+    subtitle: str
+    items: list[PerfumeWithStatus]
 
 
 class HousePage(BaseModel):
