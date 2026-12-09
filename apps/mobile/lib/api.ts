@@ -2,9 +2,13 @@
 import { supabase } from '@/lib/supabase';
 import type {
   Discover,
+  FeaturedList,
+  FeaturedListsPage,
   FeedPage,
   House,
   HousePage,
+  LeaderboardPage,
+  LeaderboardScope,
   MyStats,
   NoteSummary,
   Page,
@@ -14,8 +18,12 @@ import type {
   PerfumeStatus,
   Profile,
   PublicProfile,
+  RankAnswer,
   RankStep,
+  RecsPage,
+  Sentiment,
   UserPerfume,
+  UserStats,
 } from '@/types/api';
 
 const BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8000';
@@ -101,12 +109,25 @@ export function searchPerfumes(params: PerfumeQuery) {
   );
 }
 
+/** Detail incl. `friends` (scores from people I follow) and `me` (status, score, sentiment). */
 export function getPerfume(id: string) {
   return request<PerfumeDetail>(`/perfumes/${id}`);
 }
 
 export function getDiscover() {
   return request<Discover>('/discover');
+}
+
+// --- Featured lists (computed server-side, cached 5 min) ---
+
+/** Carousel of featured lists with the caller's tried count per list. */
+export function getFeaturedLists() {
+  return request<FeaturedListsPage>('/lists/featured');
+}
+
+/** One featured list (`top-rated`, `trending`, `best-woody`, …, `new-this-year`) with `me_status` per perfume. */
+export function getFeaturedList(slug: string) {
+  return request<FeaturedList>(`/lists/featured/${encodeURIComponent(slug)}`);
 }
 
 // --- Houses / notes ---
@@ -143,11 +164,25 @@ export function getMyStats() {
   return request<MyStats>('/me/stats');
 }
 
+/** Tried rows carry `sentiment`, `score`, `rank_position` (best first). */
 export function getMyPerfumes(status: PerfumeStatus) {
   return request<UserPerfume[]>(`/me/perfumes?status=${status}`);
 }
 
-export function addMyPerfume(body: { perfume_id: string; status: PerfumeStatus }) {
+/** Perfumes I have not tried/wanted, scored by overlap with my top 10; top-rated when I have nothing ranked. */
+export function getRecs(limit = 20) {
+  return request<RecsPage>(`/me/recs${query({ limit })}`);
+}
+
+/**
+ * Add a perfume. `status: 'tried'` REQUIRES `sentiment` and returns a RankStep (done immediately
+ * when the bucket is empty, otherwise a session with the first comparison). `status: 'want'`
+ * returns the UserPerfume row.
+ */
+export function addMyPerfume(body: { perfume_id: string; status: 'want' }): Promise<UserPerfume>;
+export function addMyPerfume(body: { perfume_id: string; status: 'tried'; sentiment: Sentiment }): Promise<RankStep>;
+export function addMyPerfume(body: { perfume_id: string; status: PerfumeStatus; sentiment?: Sentiment }): Promise<RankStep | UserPerfume>;
+export function addMyPerfume(body: { perfume_id: string; status: PerfumeStatus; sentiment?: Sentiment }) {
   return request<RankStep | UserPerfume>('/me/perfumes', { method: 'POST', body: JSON.stringify(body) });
 }
 
@@ -155,16 +190,33 @@ export function removeMyPerfume(perfumeId: string) {
   return request<void>(`/me/perfumes/${perfumeId}`, { method: 'DELETE' });
 }
 
-export function updateMyPerfume(perfumeId: string, body: { review: string }) {
-  return request<UserPerfume>(`/me/perfumes/${perfumeId}`, { method: 'PATCH', body: JSON.stringify(body) });
+/**
+ * Edit my row. `{ review }` returns the updated UserPerfume. `{ sentiment }` on a tried perfume
+ * removes it from the list and starts a new rank session: the response is a RankStep.
+ * Use `isRankStep()` to tell them apart.
+ */
+export function updateMyPerfume(perfumeId: string, body: { review: string }): Promise<UserPerfume>;
+export function updateMyPerfume(perfumeId: string, body: { sentiment: Sentiment; review?: string }): Promise<RankStep>;
+export function updateMyPerfume(perfumeId: string, body: { review?: string; sentiment?: Sentiment }): Promise<UserPerfume | RankStep>;
+export function updateMyPerfume(perfumeId: string, body: { review?: string; sentiment?: Sentiment }) {
+  return request<UserPerfume | RankStep>(`/me/perfumes/${perfumeId}`, { method: 'PATCH', body: JSON.stringify(body) });
+}
+
+export function isRankStep(x: RankStep | UserPerfume): x is RankStep {
+  return typeof (x as RankStep).done === 'boolean';
 }
 
 // --- Ranking ---
 
-export function answerRank(sessionId: string, winnerId: string) {
+/**
+ * Answer a comparison. Pass the winner's perfume id, or `{ too_tough: true }` to place the
+ * perfume at the midpoint of the current bounds and finish.
+ */
+export function answerRank(sessionId: string, answer: string | RankAnswer) {
+  const body: RankAnswer = typeof answer === 'string' ? { winner_id: answer } : answer;
   return request<RankStep>(`/rank/${sessionId}/answer`, {
     method: 'POST',
-    body: JSON.stringify({ winner_id: winnerId }),
+    body: JSON.stringify(body),
   });
 }
 
@@ -176,6 +228,11 @@ export function searchUsers(params: { q: string; limit?: number }) {
 
 export function getUser(username: string) {
   return request<PublicProfile>(`/users/${encodeURIComponent(username)}`);
+}
+
+/** Public scent profile (same shape as /me/stats). */
+export function getUserStats(username: string) {
+  return request<UserStats>(`/users/${encodeURIComponent(username)}/stats`);
 }
 
 export function getUserPerfumes(username: string, status: PerfumeStatus) {
@@ -198,8 +255,23 @@ export function getFollowing(username: string) {
   return request<Profile[]>(`/users/${encodeURIComponent(username)}/following`);
 }
 
+/** `friends` = people I follow + me; `everyone` = all users. Rank = 1 + users with more tried perfumes. */
+export function getLeaderboard(scope: LeaderboardScope, limit = 50) {
+  return request<LeaderboardPage>(`/leaderboard${query({ scope, limit })}`);
+}
+
 // --- Feed ---
 
 export function getFeed(cursor?: string) {
   return request<FeedPage>(`/feed${query({ limit: 25, cursor })}`);
+}
+
+/** Idempotent; 204. */
+export function likeFeedItem(eventId: string) {
+  return request<void>(`/feed/${eventId}/like`, { method: 'POST' });
+}
+
+/** Idempotent; 204. */
+export function unlikeFeedItem(eventId: string) {
+  return request<void>(`/feed/${eventId}/like`, { method: 'DELETE' });
 }
