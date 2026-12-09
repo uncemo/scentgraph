@@ -651,3 +651,30 @@ toast link.
 - **Avatar initials from display name.** `name={display_name}` passed to every Avatar in ProfilePage, FriendsBlock (new `myName` prop for the "You" row, fed from `/me` on the perfume page), the profile edit sheet preview, and the onboarding feed illustration.
 - Verified in the web harness as `e2e_claude` (Acqua di Gio fine → liked → same bucket → fine; list back to the starting order), `npx tsc --noEmit` green. VERIFY.md updated under "v3 screens-a".
 - Not touched: `components/search/usePerfumeActions.ts` still sends `replace` (now ignored by the sheet) — harmless; another agent owns that area today.
+
+## mobile-auth — 2026-12-09 (Sign in with Apple)
+
+**Added** `apps/mobile/lib/apple.ts` (`isAppleSignInAvailable`, `useAppleSignInAvailable`,
+`signInWithApple(): Promise<OAuthResult>` — SHA-256(nonce) to Apple, raw nonce to
+`supabase.auth.signInWithIdToken({ provider: 'apple' })`; `ERR_REQUEST_CANCELED` → `{ ok: false,
+cancelled: true }`; Supabase audience / provider-disabled / nonce errors mapped to plain messages;
+on success writes Apple's one-time `fullName` to `full_name` metadata and to `display_name` when
+`/v1/me` has none, best effort). `AppleButton` in `components/AuthForm.tsx` wraps
+`AppleAuthenticationButton` (SIGN_IN / CONTINUE, BLACK in light, WHITE in dark, radius 999,
+52 pt), renders nothing off iOS or when the module is absent; Google pill restyled to the same
+52 pt / radius-999 geometry. Sign-in and sign-up: Apple above Google, each social button inert
+while another sign-in is in flight, `['me']` invalidated after an Apple sign-in. `choose-username`
+ignores `@privaterelay.appleid.com` when suggesting a handle. `app.json`: `ios.usesAppleSignIn`,
+`expo-apple-authentication` plugin. `expo-apple-authentication@57.0.2` installed. README:
+"Sign in with Apple" subsection under Google sign-in setup.
+
+**Finding:** Expo Go 57.0.9 does **not** include `ExpoAppleAuthentication` (checked in the
+simulator and with `strings` on the binary), so the Apple button is hidden in Expo Go and only
+a development build can exercise it. Everything else verified: tsc, web sign-in/sign-up on a
+fresh origin, Expo Go renders the stack without the Apple button and without warnings. See
+`apps/mobile/VERIFY.md` → "Sign in with Apple".
+
+**For the owner:** Supabase → Apple provider enabled with Client IDs
+`host.exp.Exponent,com.uncemo.scentgraph` (no secret for the native flow); Apple Developer
+(paid) → App ID `com.uncemo.scentgraph` + Sign in with Apple capability; then a development
+build to test the sheet. Not pushed.

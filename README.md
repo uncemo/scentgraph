@@ -158,8 +158,46 @@ Expo Go without a native Google module. One-time setup:
    Supabase; the iOS auth sheet matches on the scheme only, so this is safe. Don't "fix" it by
    adding IP patterns to the allow list — they never match.
 4. Google users get a profile with username `user_<8 chars>` and their Google name as display
-   name (after migration 0002). A "choose your username" step after first OAuth sign-in is a
-   follow-up task.
+   name (after migration 0002); the app then holds them on `choose-username` until they pick a
+   real handle.
+
+### Sign in with Apple
+
+iOS only, native flow (`apps/mobile/lib/apple.ts`, `AppleButton` in `components/AuthForm.tsx`,
+package `expo-apple-authentication`). The app asks iOS for an Apple ID credential bound to a
+nonce (SHA-256 of a random UUID goes to Apple, the raw UUID to Supabase), then calls
+`supabase.auth.signInWithIdToken({ provider: 'apple', token, nonce })`. No browser, no redirect
+URLs. The button sits above Google on sign-in ("Sign in with Apple") and sign-up ("Continue
+with Apple"), renders nothing on Android/web, and is hidden when the native module is missing.
+
+**Already in code:** `app.json` has `ios.usesAppleSignIn: true` and the
+`expo-apple-authentication` plugin (EAS adds the `com.apple.developer.applesignin` entitlement
+from that); cancel is silent; Supabase errors are mapped to plain-language messages; Apple sends
+the user's name only on the very first sign-in, so the app writes it to the profile's
+`display_name` (when empty) and to `full_name` metadata; new accounts get the `user_<8 chars>`
+placeholder from the DB trigger and go through `choose-username` exactly like Google users
+(Apple's "Hide My Email" relay address is ignored when suggesting a handle).
+
+**Supabase dashboard** (Authentication → Sign In / Providers → Apple):
+- Enable the provider.
+- **Client IDs:** `host.exp.Exponent,com.uncemo.scentgraph` — the audience of the identity
+  token is the bundle id of the app that asked for it. (Expo Go's id is listed for completeness;
+  see the caveat below.)
+- Secret key: not needed for the native flow (only the web/OAuth flow needs the generated JWT).
+
+**Apple Developer (paid account), before any device or TestFlight build:**
+- Certificates, Identifiers & Profiles → Identifiers → App ID `com.uncemo.scentgraph` →
+  enable the **Sign in with Apple** capability (as primary App ID). EAS Build picks this up and
+  regenerates the provisioning profile; nothing else to configure for the native flow.
+- Personal (free) teams cannot use this capability, so a local `expo run:ios` on a device
+  without the paid account will show the button but the sheet fails.
+
+**Expo Go caveat (checked 2026-12-09):** the Expo Go 57.0.9 binary ships no
+`ExpoAppleAuthentication` module (`isAvailableAsync()` is `false`, the native button is
+"Unimplemented component"), so in Expo Go the Apple button is simply hidden and Google is the
+only social option. Testing the Apple sheet needs a development build
+(`eas build --profile development` or `npx expo run:ios`); on the simulator the sheet shows but
+completing it needs an Apple ID signed in to the simulator's Settings.
 
 ## Needed updates
 

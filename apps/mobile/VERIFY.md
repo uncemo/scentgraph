@@ -147,3 +147,11 @@ Postgres (404 profile → every write failed); second pass (API on Supabase) re-
 - ✅ `npx tsc --noEmit` green at every commit.
 - ✅ Light + dark on every walked screen: no white flashes, no light cards, no serif, no shadows.
 - ✅ a11y: every control found by label in the Chrome a11y tree (Next, Skip introduction, Get started, I already have an account, filter pills "Gender: Masculine", "Clear Masculine", rows).
+
+## Sign in with Apple (2026-12-09)
+Native flow (`lib/apple.ts` → `signInWithIdToken`), Apple button above Google on sign-in / sign-up.
+- ✅ `npx tsc --noEmit -p tsconfig.json` green; `npx expo config --type public` shows `ios.usesAppleSignIn: true` and the `expo-apple-authentication` plugin.
+- ✅ Expo Go (iPhone 17 Pro simulator, 57.0.9, signed in as the owner): a temporary route (`app/apple-debug.tsx`, deleted, never committed) rendering the same `OrDivider` → `AppleButton` → `GoogleButton` stack. **`isAppleSignInAvailable()` returned `false`** and the raw `AppleAuthenticationButton` rendered "Unimplemented component: ViewManagerAdapter_ExpoAppleAuthentication". `strings` on the Expo Go binary has zero `ExpoAppleAuthentication` matches (SecureStore/Crypto/WebBrowser/Asset present), so this Expo Go does not ship the module. The gate therefore hides the button cleanly: no red box, no dev warning, Google pill (now radius 999 / 52 pt, same geometry as Apple's button) renders as before.
+- ◻ Apple button rendering, Apple sheet, cancel path, `signInWithIdToken`, display-name fill and choose-username routing: need a development build (`eas build --profile development` / `npx expo run:ios`) — not possible in Expo Go. Not run.
+- ✅ Web (Chrome, fresh origin `http://127.0.0.1:8082` so the `localhost` harness session stayed signed in): `/sign-in` and `/sign-up` render with the Google pill only (Apple is iOS-only), console clean. Side effect: that origin's `sg.onboarding.seen.v1` flag is now set; the harness origin is untouched.
+- Note: the first reload after `npx expo install` left Expo Go on a stale runtime ("Cannot find native module 'ExpoAsset'", also present in the device log before any of this code loaded); `xcrun simctl terminate booted host.exp.Exponent` + reopening the `exp://` URL cleared it. The simulator was also shut down mid-session from outside and re-booted (`xcrun simctl boot 556475B6-…`).
