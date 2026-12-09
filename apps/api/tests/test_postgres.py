@@ -139,3 +139,76 @@ async def test_detail_similar_and_discover_on_postgres(pg_client, pg_session):
     resp = await pg_client.get("/v1/me/stats")
     assert resp.status_code == 200
     assert resp.json()["tried"] == 0 and resp.json()["top_accords"] == []
+
+
+async def test_beli_migration_backfill_and_feed_likes(pg_session):
+    """0004: sentiment backfilled from the v2 score; feed_likes exists with its constraints."""
+    cols = dict((await pg_session.execute(text(
+        "select column_name, is_nullable from information_schema.columns "
+        "where table_name in ('user_perfumes', 'rank_sessions', 'profiles') and column_name in ('sentiment', 'is_private')"
+    ))).all())
+    assert cols == {"sentiment": "YES", "is_private": "NO"}
+    pid = await pg_session.scalar(text("select id from perfumes where name = 'Sauvage'"))
+    await pg_session.execute(text(
+        "insert into user_perfumes (user_id, perfume_id, status, rank_position, score) values (:u, :p, 'tried', 1, 5.5)"
+    ), {"u": PG_USER_ID, "p": pid})
+    # Re-run the backfill statement exactly as the migration has it
+    await pg_session.execute(text(
+        "update user_perfumes set sentiment = case when score >= 7 then 'liked' when score >= 4 then 'fine' else 'disliked' end "
+        "where status = 'tried' and sentiment is null"
+    ))
+    assert await pg_session.scalar(text("select sentiment from user_perfumes where user_id = :u"), {"u": PG_USER_ID}) == "fine"
+    await pg_session.execute(text("delete from user_perfumes where user_id = :u"), {"u": PG_USER_ID})
+    await pg_session.commit()
+    with pytest.raises(Exception):
+        async with pg_session.begin_nested():
+            await pg_session.execute(text(
+                "insert into user_perfumes (user_id, perfume_id, status, sentiment) values (:u, :p, 'tried', 'meh')"
+            ), {"u": PG_USER_ID, "p": pid})
+    await pg_session.rollback()
+
+
+async def test_bucketed_ranking_recs_and_lists_on_postgres(pg_client, pg_session):
+    """The raw-SQL recommendation query and the array-filtered accord lists, end to end."""
+    ids = dict((await pg_session.execute(text(
+        "select name, id from perfumes where name in ('Sauvage', 'Sauvage Elixir', 'Été Sauvage', 'Nuit Rouge')"
+    ))).all())
+    tried = lambda: (pg_client.get("/v1/me/perfumes", params={"status": "tried"}))  # noqa: E731
+
+    resp = await pg_client.post("/v1/me/perfumes", json={"perfume_id": str(ids["Sauvage"]), "status": "tried", "sentiment": "liked"})
+    assert resp.status_code == 200 and resp.json()["done"] and resp.json()["score"] == 10.0
+    resp = await pg_client.post("/v1/me/perfumes", json={"perfume_id": str(ids["Nuit Rouge"]), "status": "tried", "sentiment": "disliked"})
+    assert resp.json()["done"] and resp.json()["rank_position"] == 2 and resp.json()["score"] == 3.9
+    resp = await pg_client.post("/v1/me/perfumes", json={"perfume_id": str(ids["Sauvage Elixir"]), "status": "tried", "sentiment": "liked"})
+    state = resp.json()
+    assert not state["done"] and state["next_comparison"]["b"]["name"] == "Sauvage"
+    resp = await pg_client.post(f"/v1/rank/{state['session_id']}/answer", json={"too_tough": True})
+    assert resp.json()["done"] and resp.json()["rank_position"] == 1  # midpoint of (0, 1) is 0
+    rows = (await tried()).json()
+    assert [(r["perfume"]["name"], r["sentiment"], r["score"]) for r in rows] == [
+        ("Sauvage Elixir", "liked", 10.0), ("Sauvage", "liked", 8.5), ("Nuit Rouge", "disliked", 3.9),
+    ]
+
+    # Recs: never my own perfumes; Été Sauvage shares accords + bergamot with the Sauvages
+    body = (await pg_client.get("/v1/me/recs", params={"limit": 5})).json()
+    names = [p["name"] for p in body["items"]]
+    assert len(names) == 5 and not ({"Sauvage", "Sauvage Elixir", "Nuit Rouge"} & set(names))
+    assert "Été Sauvage" in names[:3]
+
+    # Featured lists use the text[] accord filter on Postgres
+    body = (await pg_client.get("/v1/lists/featured/best-aromatic")).json()
+    assert len(body["items"]) == 3 and all("aromatic" in p["accords"] for p in body["items"])
+    statuses = {p["name"]: p["me_status"] for p in (await pg_client.get("/v1/lists/featured/trending")).json()["items"]}
+    assert statuses.get("Sauvage") == "tried"
+
+    # Leaderboard + friends block + likes on real Postgres
+    body = (await pg_client.get("/v1/leaderboard", params={"scope": "everyone"})).json()
+    assert body["me"]["tried_count"] == 3 and body["items"][0]["user"]["username"] == "pguser"
+    feed = (await pg_client.get("/v1/feed")).json()["items"]
+    assert feed[0]["type"] == "ranked" and feed[0]["sentiment"] == "liked" and feed[0]["perfume"]["house_name"]
+    assert (await pg_client.post(f"/v1/feed/{feed[0]['id']}/like")).status_code == 204
+    assert (await pg_client.get("/v1/feed")).json()["items"][0]["likes"] == 1
+
+    # Clean up so the other module-scoped tests see the imported state only
+    for name in ("Sauvage", "Sauvage Elixir", "Nuit Rouge"):
+        await pg_client.delete(f"/v1/me/perfumes/{ids[name]}")
