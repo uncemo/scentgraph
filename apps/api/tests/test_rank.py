@@ -52,7 +52,11 @@ async def test_full_ranking_flow(client, seeded, db_session):
     comparisons = (await db_session.scalars(select(Comparison))).all()
     assert len(comparisons) >= 3
 
-    # Re-ranking an existing perfume runs the flow again, no duplicates
+    # An already ranked perfume is refused; remove it first to re-rank, no duplicates
+    resp = await client.post("/v1/me/perfumes", json={"perfume_id": ids[1], "status": "tried"})
+    assert resp.status_code == 409
+    resp = await client.delete(f"/v1/me/perfumes/{ids[1]}")
+    assert resp.status_code == 204
     state = await rank_perfume(client, ids[1], better_than={ids[0], ids[2]})
     assert state["rank_position"] == 1
     resp = await client.get("/v1/me/perfumes", params={"status": "tried"})

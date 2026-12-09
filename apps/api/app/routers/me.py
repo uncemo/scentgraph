@@ -83,10 +83,10 @@ async def my_stats(user_id: UUID = Depends(get_current_user), db: AsyncSession =
     tried_ids = mine.where(UserPerfume.status == "tried")
 
     top_houses = await db.execute(
-        select(House.name, func.count())
+        select(House.name, House.slug, func.count())
         .join(Perfume, Perfume.house_id == House.id)
         .where(Perfume.id.in_(tried_ids))
-        .group_by(House.name)
+        .group_by(House.name, House.slug)
         .order_by(func.count().desc(), House.name)
         .limit(TOP_N)
     )
@@ -106,7 +106,7 @@ async def my_stats(user_id: UUID = Depends(get_current_user), db: AsyncSession =
         top_accords=[
             NamedCount(accord=a, count=c) for a, c in await dialect.accord_counts(db, tried_ids, TOP_N)
         ],
-        top_houses=[NamedCount(house=h, count=c) for h, c in top_houses],
+        top_houses=[NamedCount(house=h, slug=slug, count=c) for h, slug, c in top_houses],
         top_notes=[NamedCount(note=n, count=c) for n, c in top_notes],
         comparisons=await _count(db, select(Comparison.id).where(Comparison.user_id == user_id)),
     )
@@ -154,9 +154,10 @@ async def add_perfume(
         await db.commit()
         return RankProgress(done=True)
 
-    # tried: re-ranking or want→tried removes the old entry first
-    if existing is not None:
-        await ranking.remove_ranked(db, user_id, existing)
+    # tried: a want-list entry is upgraded in place when the ranking completes (see
+    # ranking.insert_ranked); an already ranked perfume must be removed first.
+    if existing is not None and existing.status == "tried":
+        raise HTTPException(409, "Perfume already ranked")
 
     rank_session, row = await ranking.start_ranking(db, user_id, body.perfume_id)
     if row is not None:

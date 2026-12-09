@@ -71,10 +71,11 @@ class PublicProfile(ProfileOut):
 
 
 class NamedCount(BaseModel):
-    """One of accord / house / note is set, plus its count."""
+    """One of accord / house (+ slug) / note is set, plus its count."""
 
     accord: str | None = None
     house: str | None = None
+    slug: str | None = None
     note: str | None = None
     count: int
 

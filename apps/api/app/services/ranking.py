@@ -83,7 +83,10 @@ async def insert_ranked(
     perfume_id: uuid.UUID,
     rank_position: int,
 ) -> UserPerfume:
-    """Insert at rank_position, shifting lower entries down, and rescore."""
+    """Insert at rank_position, shifting lower entries down, and rescore.
+
+    A want-list row for the same perfume is upgraded in place (keeps id, created_at, review).
+    """
     await session.execute(
         update(UserPerfume)
         .where(
@@ -93,10 +96,15 @@ async def insert_ranked(
         )
         .values(rank_position=UserPerfume.rank_position + 1)
     )
-    row = UserPerfume(
-        user_id=user_id, perfume_id=perfume_id, status="tried", rank_position=rank_position
+    row = await session.scalar(
+        select(UserPerfume).where(
+            UserPerfume.user_id == user_id, UserPerfume.perfume_id == perfume_id
+        )
     )
-    session.add(row)
+    if row is None:
+        row = UserPerfume(user_id=user_id, perfume_id=perfume_id)
+        session.add(row)
+    row.status, row.rank_position = "tried", rank_position
     await session.flush()
     await recompute_scores(session, user_id)
     session.add(

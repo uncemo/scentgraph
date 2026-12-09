@@ -23,14 +23,40 @@ async def _count(db: AsyncSession, stmt) -> int:
     return await db.scalar(select(func.count()).select_from(stmt.subquery()))
 
 
+SUGGESTION_LIMIT = 10
+
+
+async def _suggested_users(db: AsyncSession, me: UUID) -> list[Profile]:
+    """People the caller does not follow yet, most followed first, then most recently active."""
+    followed = select(Follow.following_id).where(Follow.follower_id == me)
+    follower_count = (
+        select(func.count()).where(Follow.following_id == Profile.id).scalar_subquery()
+    )
+    last_active = func.coalesce(
+        select(func.max(UserPerfume.updated_at))
+        .where(UserPerfume.user_id == Profile.id)
+        .scalar_subquery(),
+        Profile.created_at,
+    )
+    stmt = (
+        select(Profile)
+        .where(Profile.id != me, Profile.id.not_in(followed))
+        .order_by(follower_count.desc(), last_active.desc(), Profile.username)
+        .limit(SUGGESTION_LIMIT)
+    )
+    return list((await db.scalars(stmt)).all())
+
+
 @router.get("", response_model=list[ProfileOut])
 async def search_users(
-    q: str = Query(..., min_length=1, max_length=50),
+    q: str | None = Query(None, max_length=50),
     limit: int = Query(20, ge=1, le=50),
     me: UUID = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Prefix match on username or display_name."""
+    """Prefix match on username or display_name; without `q`, up to 10 suggested profiles."""
+    if q is None or not q.strip():
+        return await _suggested_users(db, me)
     prefix = q.strip().lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
     stmt = (
         select(Profile)

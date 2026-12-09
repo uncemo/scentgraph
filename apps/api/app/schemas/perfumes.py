@@ -1,15 +1,20 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 
 
-class HouseOut(BaseModel):
+class HouseRef(BaseModel):
+    """The house as nested inside a perfume."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
     name: str
     slug: str
+
+
+class HouseOut(HouseRef):
     perfume_count: int = 0
 
 
@@ -25,7 +30,12 @@ class PerfumeOut(BaseModel):
     accords: list[str] = []
     rating: float | None = None
     rating_count: int | None = None
-    house: HouseOut
+    house: HouseRef
+
+    @field_validator("accords", mode="before")
+    @classmethod
+    def _accords_never_null(cls, value):
+        return list(value) if value else []
 
 
 class PerfumePage(BaseModel):

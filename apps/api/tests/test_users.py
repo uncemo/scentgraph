@@ -66,5 +66,27 @@ async def test_user_search(client, seeded):
     assert [p["username"] for p in resp.json()] == ["friend"]
     resp = await client.get("/v1/users", params={"q": "%"})
     assert resp.json() == []
-    resp = await client.get("/v1/users", params={"q": ""})
-    assert resp.status_code == 422
+
+
+async def test_user_suggestions_without_query(client, seeded, db_session):
+    import uuid
+
+    from app.models import Follow, Profile
+
+    popular, quiet = uuid.uuid4(), uuid.uuid4()
+    db_session.add_all([Profile(id=popular, username="popular"), Profile(id=quiet, username="quiet")])
+    db_session.add_all(
+        [
+            Follow(follower_id=OTHER_USER_ID, following_id=popular),
+            Follow(follower_id=quiet, following_id=popular),
+            Follow(follower_id=USER_ID, following_id=OTHER_USER_ID),  # already followed → excluded
+        ]
+    )
+    await db_session.commit()
+
+    for params in ({}, {"q": ""}, {"q": "  "}):
+        resp = await client.get("/v1/users", params=params)
+        assert resp.status_code == 200, params
+        names = [p["username"] for p in resp.json()]
+        assert names[0] == "popular"  # two followers
+        assert set(names) == {"popular", "quiet"}  # not me, not friend

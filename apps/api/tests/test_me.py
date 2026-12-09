@@ -101,6 +101,43 @@ async def test_my_stats(client, catalogue, db_session):
     assert {k: body[k] for k in ("tried", "want", "followers", "following", "comparisons")} == {
         "tried": 3, "want": 1, "followers": 1, "following": 0, "comparisons": 1,
     }
-    assert body["top_accords"][:2] == [{"accord": "woody", "count": 3, "house": None, "note": None}, {"accord": "citrus", "count": 2, "house": None, "note": None}]
-    assert [(h["house"], h["count"]) for h in body["top_houses"]] == [("Test House", 2), ("Été Libre", 1)]
+    assert [(a["accord"], a["count"]) for a in body["top_accords"][:2]] == [("woody", 3), ("citrus", 2)]
+    assert [(h["house"], h["slug"], h["count"]) for h in body["top_houses"]] == [
+        ("Test House", "test-house", 2), ("Été Libre", "ete-libre", 1),
+    ]
     assert [(n["note"], n["count"]) for n in body["top_notes"]] == [("bergamot", 3), ("musk", 2)]
+
+
+async def test_want_then_tried_upgrades_in_place(client, seeded):
+    perfume_id = str(seeded["perfumes"][0].id)
+    resp = await client.post("/v1/me/perfumes", json={"perfume_id": perfume_id, "status": "want"})
+    assert resp.status_code == 200
+    want_row = (await client.get("/v1/me/perfumes", params={"status": "want"})).json()[0]
+
+    # Empty ranked list: inserted at #1 straight away, same row
+    resp = await client.post("/v1/me/perfumes", json={"perfume_id": perfume_id, "status": "tried"})
+    assert resp.status_code == 200
+    assert resp.json()["done"] is True and resp.json()["rank_position"] == 1
+    assert (await client.get("/v1/me/perfumes", params={"status": "want"})).json() == []
+    tried = (await client.get("/v1/me/perfumes", params={"status": "tried"})).json()
+    assert len(tried) == 1
+    assert tried[0]["id"] == want_row["id"] and tried[0]["created_at"] == want_row["created_at"]
+    assert tried[0]["status"] == "tried" and tried[0]["score"] == 10.0
+
+    # Already ranked → 409; the row is untouched
+    resp = await client.post("/v1/me/perfumes", json={"perfume_id": perfume_id, "status": "tried"})
+    assert resp.status_code == 409
+    assert len((await client.get("/v1/me/perfumes", params={"status": "tried"})).json()) == 1
+
+    # Second want → tried goes through a comparison and still upgrades in place
+    other_id = str(seeded["perfumes"][1].id)
+    await client.post("/v1/me/perfumes", json={"perfume_id": other_id, "status": "want"})
+    other_want = (await client.get("/v1/me/perfumes", params={"status": "want"})).json()[0]
+    resp = await client.post("/v1/me/perfumes", json={"perfume_id": other_id, "status": "tried"})
+    state = resp.json()
+    assert state["done"] is False
+    resp = await client.post(f"/v1/rank/{state['session_id']}/answer", json={"winner_id": other_id})
+    assert resp.json()["rank_position"] == 1
+    tried = (await client.get("/v1/me/perfumes", params={"status": "tried"})).json()
+    assert [t["perfume"]["id"] for t in tried] == [other_id, perfume_id]
+    assert tried[0]["id"] == other_want["id"]
