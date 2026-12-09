@@ -3,6 +3,62 @@
 Short notes per working session. Newest first. Anything a future session needs to know that
 the code and git history don't already say.
 
+## 2026-12-09 — mobile
+
+Built against the v2 contract in `docs/plan-2026-12-09.md` while Supabase Auth was paused, so
+nothing below has been clicked through yet. `npx tsc --noEmit` is clean and
+`npx expo export --platform web` builds all routes. The screen-by-screen checklist to run once
+Supabase is back is `apps/mobile/VERIFY.md`.
+
+**Done (10 commits, all under `apps/mobile`)**
+- **Theme.** `constants/theme.ts` now has light and dark palettes (`onAmber`/`onInk`, skeleton,
+  scrim, cap tokens), a type scale, spacing, motion constants and per-scheme shadows; family and
+  accord tints are derived from a hue table so they read in both modes. `lib/theme.tsx` provides
+  `ThemeProvider` (follows `useColorScheme`), `useTheme()` and `makeStyles()`; every component
+  and screen reads tokens, no hardcoded colours remain. `app.json` `userInterfaceStyle` is
+  `automatic` with a dark splash colour.
+- **Contract.** `types/api.ts` and `lib/api.ts` follow the plan: paged `/perfumes`
+  (`{items,total,next_offset}`), `accords`/`rating`/`rating_count` on `Perfume`,
+  `PerfumeDetail.description/stats.want_count/similar/me`, `/houses`, `/houses/{slug}`,
+  `/notes`, `/discover`, `/users?q`, `/me/stats`. `errorMessage()` maps 503/401/network errors
+  to friendly copy.
+- **New components.** `PerfumeImage` (expo-image, Bottle fallback on null/error, fixed box so
+  lists don't shift), `PerfumeCard` + `Section`/`PerfumeCarousel` (snapping horizontal lists),
+  `RatingPill` (catalogue 0–5) next to `ScorePill` (personal 0–10), `Sheet`/`ActionSheet`
+  (Modal-based bottom sheet that also works on web, replacing `Alert.alert` button lists),
+  `SearchField`, `Tappable` (press scale), `FiltersSheet` with house/note pickers,
+  `ReviewSheet`, `FollowButton`, `UserRow`/`UserList`, `DetailSkeleton`/`ProfileSkeleton`.
+- **Screens.** Explore replaces Search (discover carousels, recent searches in AsyncStorage,
+  filters, sort, active-filter chips, total count, infinite scroll, Browse tiles). Perfume
+  detail redesigned (hero, house link, accords, expandable description, "Your take" card with
+  review editing, community stats, notes pyramid, Similar, share, sticky action bar that adapts
+  to `me.status`). House page. My Perfumes (counts, review snippets, action sheet with edit /
+  re-rank / move to want / remove, "Rank it" CTA on wants). Rank flow (large cards with
+  accords and a New tag, progress "Pick n of ~m", chosen-card highlight, animated done state,
+  `replace=1` param handles re-ranks and want→tried in one place). Feed (image tiles, people
+  suggestions on empty). Profile (scent-profile card from `/me/stats`, Ranked/Want segmented
+  lists, edit sheet incl. avatar URL, settings sheet with sign out / version / data note).
+  Other users (Follow/Unfollow), followers/following screens, people search (`/users`).
+  Onboarding (three cards, persisted). `user/[username].tsx` moved to `user/[username]/index.tsx`
+  so followers/following can nest.
+- **Deps.** `@react-native-async-storage/async-storage` (via `npx expo install`). `expo-image`
+  was already present. No reanimated usage — animations use RN `Animated`.
+
+**Not verified** — everything in `VERIFY.md`. In particular: expo-image on web, Modal-based
+sheets on web, the `/users?q=` empty-query suggestions, the 409 → re-rank path, dark mode on a
+device.
+
+**Open questions for the lead / api**
+1. Does `GET /users?q=` with an empty `q` return anything (recent or popular users)? The empty
+   feed shows a "People to follow" list only if it does; otherwise it falls back to the search
+   button.
+2. `POST /me/perfumes` with `status: tried` for a perfume already on the want list — does it 409
+   or upgrade? The app assumes 409 and deletes first (`replace=1`), which also drops the want
+   timestamp. An upgrade path would be nicer.
+3. `Perfume.accords` is assumed to be always present (`[]` when unknown); `rating`/`rating_count`
+   may be null. Nested `house` objects inside a perfume don't need `perfume_count`.
+4. `/me/stats` `top_houses[].house` is treated as a display name, not a slug.
+
 ## 2026-10-13/14 — One private repo, Google provider configured, username picker
 
 **Done**
