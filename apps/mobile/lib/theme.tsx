@@ -16,6 +16,7 @@ import {
   type Palette,
   type Shadows,
   familyTint,
+  scoreColor as scoreColorFor,
   type Tint,
 } from '@/constants/theme';
 
@@ -32,6 +33,8 @@ export interface Theme {
   shadow: Shadows;
   /** Tint for a note family or accord label in the current scheme. */
   tint: (label: string | null | undefined) => Tint;
+  /** Ring / number colour for a 0–10 score in the current scheme (green ≥ 8, amber ≥ 5, red below; muted for null). */
+  scoreColor: (score: number | null | undefined) => string;
 }
 
 export function buildTheme(scheme: Scheme): Theme {
@@ -48,6 +51,7 @@ export function buildTheme(scheme: Scheme): Theme {
     type,
     shadow: shadowsFor(scheme),
     tint: (label) => familyTint(label, scheme, colors),
+    scoreColor: (score) => scoreColorFor(score, colors),
   };
 }
 
