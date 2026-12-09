@@ -3,7 +3,15 @@
 import math
 from decimal import Decimal
 
-from app.services.ranking import advance, compute_score, final_position, is_done, midpoint
+from app.services.ranking import (
+    SCORE_RANGES,
+    advance,
+    compute_score,
+    final_position,
+    higher_buckets,
+    is_done,
+    midpoint,
+)
 
 
 def simulate(ranked: list[int], new_value: int) -> tuple[int, int]:
@@ -46,17 +54,33 @@ def test_comparison_count_is_logarithmic():
 
 def test_scores_top_is_ten_and_descending():
     n = 7
-    scores = [compute_score(pos, n) for pos in range(1, n + 1)]
+    scores = [compute_score(pos, n, "liked") for pos in range(1, n + 1)]
     assert scores[0] == Decimal("10.0")
     assert all(a > b for a, b in zip(scores, scores[1:]))
-    assert all(Decimal("0") <= s <= Decimal("10") for s in scores)
+    assert all(Decimal("7.0") <= s <= Decimal("10") for s in scores)
 
 
-def test_score_single_item():
-    assert compute_score(1, 1) == Decimal("10.0")
+def test_score_single_item_is_top_of_its_bucket():
+    assert compute_score(1, 1, "liked") == Decimal("10.0")
+    assert compute_score(1, 1, "fine") == Decimal("6.9")
+    assert compute_score(1, 1, "disliked") == Decimal("3.9")
+    assert compute_score(1, 1, None) == Decimal("10.0")  # pre-migration rows count as liked
 
 
-def test_score_formula_matches_brief():
-    # score = round(10 - (rank_position - 1) * (10 / n), 1)
-    assert compute_score(2, 4) == Decimal("7.5")
-    assert compute_score(4, 4) == Decimal("2.5")
+def test_scores_stay_inside_their_bucket_range():
+    # Steps of range/size: liked 10→7 over 3 perfumes is 10.0 / 9.0 / 8.0
+    assert [compute_score(i, 3, "liked") for i in (1, 2, 3)] == [Decimal("10.0"), Decimal("9.0"), Decimal("8.0")]
+    for sentiment, (top, bottom) in SCORE_RANGES.items():
+        for n in (1, 2, 5, 40):
+            scores = [compute_score(i, n, sentiment) for i in range(1, n + 1)]
+            assert scores[0] == top
+            assert all(bottom <= s <= top for s in scores)
+            assert all(a >= b for a, b in zip(scores, scores[1:]))
+    # Buckets never overlap: the worst liked beats the best fine, which beats the best disliked
+    assert compute_score(40, 40, "liked") > compute_score(1, 1, "fine") > compute_score(1, 1, "disliked")
+
+
+def test_higher_buckets():
+    assert higher_buckets("liked") == ()
+    assert higher_buckets("fine") == ("liked",)
+    assert higher_buckets("disliked") == ("liked", "fine")
