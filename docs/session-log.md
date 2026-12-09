@@ -340,3 +340,37 @@ column, test account `e2e_claude`) and screenshotted on the iPhone 17 Pro simula
 5. Decide on email confirmation for dev and test the app's own sign-up flow.
 6. Optionally create a personal account for Doruk directly in `auth.users`.
 7. Then task 24: dev/prod env config and EAS build setup.
+
+## mobile-foundation — 2026-12-09 (v3 Beli)
+
+**Done** (commits 2fc9422, b2caa9d, 3e05820, c20d2c8 + README/log commit; nothing pushed)
+- `constants/theme.ts` rewritten to the Beli tokens: white/`#0F1413` surfaces, hairline `#E5E7EB`,
+  teal accent `#0B5B5B` (`accent/accentDeep/accentTint/accentSoft/onAccent`), score colours
+  (`scoreHigh/Mid/Low`) + `scoreColor()` / `t.scoreColor()`, `heart`, system-sans type scale
+  (`screenTitle`, `h2`, `title`, `body`, `bodyStrong`, `meta`, `caption`, `tab`). v2 names kept as
+  aliases (`amber* = accent*`, `fonts.serif* = undefined`, `type.serifBody`) so untouched screens compile.
+  `shadowsFor().card` is now flat (no card shadows); `float` kept for sheets/toasts.
+- New components: ScoreRing, TextTabs, FilterPills/FilterPill/FilterIconPill, PillButton, ListRow,
+  FeedCard, FeaturedListCard, StatsRow, Header/HeaderButton, EmptyState. Restyled in place with the
+  same props: Button, Chip, Avatar, SearchField (+`onPress` lookalike), Sheet (+`hideClose`), Toast,
+  StateViews (skeletons mirror the new rows; +UserListSkeleton), UserRow (+rank/meta/highlight),
+  Section, PerfumeCard, ProfileView, AuthForm, FiltersSheet. Thin wrappers: ScreenHeader→Header,
+  SegmentedControl→TextTabs, PerfumeRow→ListRow, Meniscus→ScoreRing. Fraunces no longer loaded
+  (package stays in package.json). Props documented in `apps/mobile/components/README.md`.
+- `lib/api.ts` + `types/api.ts`: every v3 endpoint typed (recs, leaderboard, feed like/unlike,
+  featured lists, user stats, `answerRank(…, { too_tough: true })`, sentiment on add/update,
+  `PerfumeDetail.friends`, `me.sentiment`, feed item fields). `isRankStep()` narrows the PATCH result.
+- Tabs: Feed · Lists · Search · Leaderboard · Profile (Ionicons outline/filled, white bar, teal
+  tint, hairline top). `index.tsx` → `<Redirect href="/feed" />` with `href: null`; `my-perfumes`
+  hidden from the bar but routable. Placeholder `lists.tsx`, `search.tsx`, `leaderboard.tsx`
+  (Header + EmptyState). Root layout no longer gates first paint on fonts.
+- `lib/format.perfumeMeta` now reads "EDP · 2015 · Dior" (Beli order); `formatCount` moved here
+  (Chip re-exports it).
+
+**Verified**: `npx tsc --noEmit` green at every commit; web harness on :8082 loads /feed, /lists,
+/leaderboard, /profile (dark scheme) with no red box and no console errors.
+
+**Notes for screen agents**
+- The v2 Explore screen is in git history at `apps/mobile/app/(tabs)/index.tsx` (before c20d2c8).
+- `ScorePill`/`PerfumeRow`/`SegmentedControl`/`ScreenHeader`/`Meniscus`/`Button` are compile-only
+  wrappers; use the v3 names when you touch a screen. Final cleanup commit removes them.
