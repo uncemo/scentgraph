@@ -611,3 +611,12 @@ Sauvage re-ranked to fine, one feed like. Still open: foundation `EmptyState com
 `Avatar` initial from username; FeedCard tiles are 760 px squares at desktop width (fine at 430);
 `(tabs)/_layout.tsx` still registers the deleted `my-perfumes` route; screens-b's `/my-perfumes`
 toast link.
+
+**Follow-up (same day, API on Supabase)**
+- Re-ran the signed-in items with the shared `e2e_claude` session: Save/Saved toggle (Search rows and
+  perfume page, toasts, ⋯ → Remove with confirmation), ⊕ Rank from Search and from the perfume page
+  (new rank sheet reads `perfume_id`), ranked state on Sauvage Elixir ("I liked it! · #1", Change →
+  re-rank sheet), friend row (Alice 5.5) on Another 13, error view on an unknown id. All ✅.
+- Save toast "View" → `/lists?tab=want` (was `/lists`); no other dead routes in screens-b files.
+- Foundation's FilterPill fix confirmed: × clears the filter, no nested-button error.
+- Harness data touched: Eau Sauvage saved then removed on `e2e_claude` (net zero; two feed events).

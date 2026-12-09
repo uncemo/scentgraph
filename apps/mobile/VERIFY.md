@@ -99,12 +99,9 @@ re-ranked liked → fine via "Too tough to call", one like on the first feed eve
 
 ## v3 screens-b (2026-12-09)
 Walked 2026-12-09 in the web harness (`http://localhost:8082`, Chrome at desktop width, light **and**
-dark via macOS appearance). No credentials were typed by this agent (the e2e accounts in
-`docs/private/notes.md` had been deleted and the password read was not permitted); the signed-in part
-of the walk used the session another agent created in the shared harness. **That session's profile is
-missing on the API** (`GET /v1/me` → 404 "Profile not found"), so every write (`POST /v1/me/perfumes`)
-dies in the API with an unhandled exception (→ no CORS headers → "No connection" toast). Those items are
-❌ with the backend cause noted; the screens' own code paths rendered correctly.
+dark via macOS appearance). No credentials were typed by this agent; the signed-in part of the walk used
+the shared harness session (`e2e_claude`, created by screens-a). First pass hit the dev API on the local
+Postgres (404 profile → every write failed); second pass (API on Supabase) re-ran all signed-in items.
 
 ### Onboarding
 - ✅ Clear `sg.onboarding.seen.v1` → three white/teal cards ("Rank, don't rate" · "See what friends love" · "Discover your next scent") with illustrations (pairwise cards + Too tough to call, feed rows with score rings, scent-profile chips + three rings); dots; Next → Next → Get started. Light + dark.
@@ -122,20 +119,21 @@ dies in the API with an unhandled exception (→ no CORS headers → "No connect
 - ✅ Empty query: Recent chips (AsyncStorage `sg.search.recent.v1`, max 8, Clear), **Trending** (#1…) and **Top rated** rows from `/lists/featured/{trending,top-rated}` with ⊕ Rank / Save, "Show all 25" toggle.
 - ✅ Typing "aventus": ~250 ms debounce, "242 perfumes" label, rows "EDP · 2010 · Creed" + accords + ★ rating, infinite paging via `next_offset` (footer spinner), old results dimmed while loading, Clear link.
 - ✅ Filter pills: leading teal filter pill with count badge (opens the full FiltersSheet: sort, house, note, typed year range), `House ⌄` (searchable sheet via `/houses`), `Gender ⌄`, `Concentration ⌄`, `Year ⌄` (decades), `Accord ⌄` (tinted chips). Gender → Masculine applied (51 perfumes, pill active with badge 1). Light + dark.
-- ✅ Web: FilterPill's inline × would nest a `<button>` in a `<button>` (foundation component) → on web the pills clear through the sheet's "Clear" link / "Clear all" pill instead; no console error after the change.
-- ◻ `?intent=rank` hint "Pick a perfume to rank" (Feed pill → Search). Rendered by code; Feed's pill is screens-a's.
-- ❌ Save → `POST /v1/me/perfumes {status: want}` fails: the API raises on the profile-less account (see intro) and the browser sees a CORS-less 500 → the red "No connection … Retry" toast (rendered correctly, optimistic fill rolled back). Needs a profile row for the account (Supabase trigger) + a CORS-safe 500 handler in the API; the screen code is the same path that worked in v2.
-- ◻ ⊕ opens `/rank?perfume_id=…` (also passes `perfumeId`/`perfumeName`/`replace` for the v2 modal). Not opened: the rank modal is being rewritten by screens-a.
-- ◻ Rows show "Ranked" (filled check) for perfumes on the tried list and a filled bookmark for wants (from `['myPerfumes', status]`). Account has no lists (404 profile).
+- ✅ Pill × (foundation fix 445bdbd: sibling button) clears Masculine → back to 61 results; no console errors.
+- ✅ `/search?intent=rank` shows the teal "⊕ Pick a perfume to rank" hint under the field (Feed's "Rank a perfume" pill links here).
+- ✅ Save on a row → bookmark fills immediately, success toast "Saved Eau Sauvage · View" (View → `/lists?tab=want`, which opens Want to try with the row); second tap → outline + "Removed … from your want list" toast. (First pass, API on local Postgres, showed the red "No connection · Retry" toast and rolled the fill back — error path verified too.)
+- ✅ ⊕ opens the rank sheet (`/rank?perfume_id=…`, plus `perfumeId`/`perfumeName`/`replace`): "How was it?" for Eau Sauvage. Backed out without ranking.
+- ✅ Rows show "Ranked" (filled teal check) for e2e_claude's four ranked perfumes and the filled bookmark for wants (from `['myPerfumes', status]`).
 - ◻ Empty result state with "Clear filters" (no zero-result query found with the full catalogue).
 
 ### Perfume page
 - ✅ Header `SAUVAGE`, back chevron, share + ⋯ (Share · All perfumes by Dior; Remove… only when listed).
-- ✅ Large image tile, name, house link → `/house/dior`, "EDT · 2015 · Masculine", three rings **Your score – / Friends – / Community 7.7 (34.2k bubble)**, `⊕ Rank` + `Save` pills. Light + dark. Rings with a score / friends' avatars ◻ (account has no rankings or follows).
-- ◻ Ranked (needs a ranked perfume): teal "Your take" block with the sentiment label ("I liked it!") + "#n in your list" + notes; buttons become `Change` (→ `/rank` re-rank; the PATCH-sentiment session is not resumable by the current rank modal, see report) and `Add/Edit notes` (ReviewSheet).
-- ✅ Accord chips (tap → Search filtered by accord), description with Read more, Notes pyramid (Top/Heart/Base, teal bars, 12 notes), **Notes from friends** → stats block "Nobody you follow has ranked it yet · 1 want to try it", **Similar** (8) and **More from Dior** (10, "297 perfumes in the catalogue", See all → house page). Friend rows ◻.
+- ✅ Large image tile, name, house link → `/house/dior`, "EDT · 2015 · Masculine", three rings **Your score – / Friends – / Community 7.7 (34.2k bubble)**, `⊕ Rank` + `Save` pills. Light + dark.
+- ✅ Save → "Saved" (filled bookmark, teal tint) + toast; ⋯ then offers "Remove from want list" → confirmation sheet → "Removed from your list" toast → back to "Save". ⊕ Rank → rank sheet "How was it?" with the perfume card (backed out).
+- ✅ Ranked (Sauvage Elixir): **Your score 10**, Community 8.6 (16.2k), teal "Your take" block "I liked it! · #1 in your list" + review, buttons `Change` + `Edit notes`. `Change` → rank sheet "Pick again to change how it was and re-rank it" with the current bucket marked (backed out).
+- ✅ Accord chips (tap → Search filtered by accord), description with Read more, Notes pyramid (Top/Heart/Base, teal bars, 12 notes), **Notes from friends** → stats block "Nobody you follow has ranked it yet · 1 want to try it" on Sauvage; on Another 13 (ranked by e2e_alice, followed) → "1 friend" + row **Alice · @e2e_alice · ranked it · 5.5 ring** (→ her profile). **Similar** (8) and **More from Dior** (10, "297 perfumes in the catalogue", See all → house page).
 - ◻ Share: `navigator.share` / clipboard on web, `Share.share` native.
-- ✅ Skeleton while loading. ◻ Error view with retry (API kept running), pull to refresh (web).
+- ✅ Skeleton while loading; error view "Something went wrong · Perfume not found · Try again" for an id that is not on Supabase. ◻ Pull to refresh (web).
 
 ### House page
 - ✅ Header `DIOR` + "297 perfumes", hero with "D" tile (house colour), name, "297 perfumes in the catalogue"; sort pills Popular / Newest (re-queries: Sauvage Extrait 2026 first) / A–Z; rows "EDT · 2015 · Masculine" + accords + ★ with ⊕ / Save; infinite paging (120 rows after three scrolls, footer spinner). Light + dark.

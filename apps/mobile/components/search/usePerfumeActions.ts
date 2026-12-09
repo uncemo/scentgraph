@@ -53,7 +53,7 @@ export function usePerfumeActions() {
     onSuccess: async (_row, p) => {
       haptic.success();
       invalidate(p.id);
-      toast.success(`Saved ${p.name}`, { action: { label: 'View', onPress: () => router.navigate('/lists') } });
+      toast.success(`Saved ${p.name}`, { action: { label: 'View', onPress: () => router.navigate({ pathname: '/lists', params: { tab: 'want' } }) } });
     },
     onError: (e, p) => {
       clearOptimistic(p.id);
