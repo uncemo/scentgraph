@@ -340,7 +340,7 @@ column, test account `e2e_claude`) and screenshotted on the iPhone 17 Pro simula
 
 **Done**
 - Repo consolidation: the public `uncemo/scentgraph` was deleted. `~/scentgraph` now pushes to
-  the private `uncemo/scentgraph_solo`; its old Sep 9 history is on branch
+  the previous private repo; its old Sep 9 history is on branch
   `archive/v1-2026-09-09`.
 - Google sign-in dashboard setup finished: OAuth client "ScentGraph (Supabase)" in Google Cloud
   (consent screen is in production, external, so any Google account works), Google provider
@@ -456,7 +456,7 @@ column, test account `e2e_claude`) and screenshotted on the iPhone 17 Pro simula
 
 **Done**
 - New public repo `uncemo/scentgraph` created at `~/scentgraph`; the old private repo renamed to
-  `scentgraph_solo` on GitHub and its local folder deleted after verifying everything was pushed.
+  the previous private repo on GitHub and its local folder deleted after verifying everything was pushed.
 - All v1 code carried over. Supabase project ref and test-account emails moved from this file
   into gitignored `docs/private/notes.md`.
 - Python venv and npm dependencies installed. `pytest`: 22 passed. `tsc --noEmit`: clean.

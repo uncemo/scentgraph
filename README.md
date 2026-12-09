@@ -5,10 +5,22 @@ Tried perfumes are slotted into your personal ranked list through quick pairwise
 ("Which do you prefer — A or B?"). Every comparison is stored — that preference data is the
 long-term asset.
 
-This repo is the fresh start for the project as of **2026-10-09**. The v1 code was carried
-over from the previous private repo (`scentgraph_solo`); this README records where that work
-stands and what still needs doing. Private details (Supabase project ref, test accounts) live
-in the gitignored `docs/private/notes.md`, and real credentials only in gitignored `.env` files.
+The UI follows [Beli](https://apps.apple.com/us/app/beli/id1478375386)'s ranking model, applied to
+perfume: react first (*I liked it / It was fine / I didn't like it*), then a few pairwise
+comparisons place the perfume in your list and give it a score out of 10. A 57k-perfume catalogue,
+friends' scores, featured lists, a leaderboard and a feed round it out.
+
+| Feed | Lists | Search | Perfume |
+|---|---|---|---|
+| ![Feed](docs/screenshots/feed.png) | ![Lists](docs/screenshots/lists.png) | ![Search](docs/screenshots/search.png) | ![Perfume](docs/screenshots/perfume.png) |
+
+**Status (December 2026):** feature-complete for a private beta. API deployed on Railway, mobile
+app runs in Expo development builds; not yet on TestFlight. Code is MIT-licensed (see `LICENSE`).
+The catalogue data is **not** in this repo and **not** covered by the licence: it is built by
+`apps/api/scripts/build_catalogue.py` from a third-party Fragrantica-derived dump whose terms are
+unclear (see `data/catalogue/README.md`) — review before any public launch. Private details
+(Supabase project, test accounts) live in the gitignored `docs/private/notes.md`, and real
+credentials only in gitignored `.env` files.
 
 ## Stack
 
