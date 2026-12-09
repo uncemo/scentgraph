@@ -15,4 +15,5 @@ class Profile(Base):
     display_name: Mapped[str | None]
     avatar_url: Mapped[str | None]
     bio: Mapped[str | None]
+    is_private: Mapped[bool] = mapped_column(default=False)  # reserved; the API ignores it
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

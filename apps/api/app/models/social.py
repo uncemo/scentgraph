@@ -37,3 +37,15 @@ class FeedEvent(Base):
 
     user: Mapped[Profile] = relationship(lazy="joined")
     perfume: Mapped[Perfume | None] = relationship(lazy="joined")
+
+
+class FeedLike(Base):
+    __tablename__ = "feed_likes"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("profiles.id", ondelete="CASCADE"), primary_key=True
+    )
+    event_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("feed_events.id", ondelete="CASCADE"), primary_key=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
