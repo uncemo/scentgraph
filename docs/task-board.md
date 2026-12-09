@@ -63,4 +63,4 @@
 - [x] 43. Simulator screenshot pass (Expo Go, iPhone 17 Pro, Supabase data) — Feed, Lists, Search, Leaderboard, Profile, perfume page
 - [x] 44. `/rank` session resume for sentiment change (`change=1` → PATCH sentiment → continue session)
 - [x] 45. Sign in with Apple: native id-token flow (`lib/apple.ts`, Apple button above Google), `ios.usesAppleSignIn`, Supabase Apple provider enabled with Client IDs `host.exp.Exponent,com.uncemo.scentgraph` — needs a development build (Expo Go 57 lacks the module) and, for devices, the App ID capability on a paid Apple Developer account
-- [ ] 46. Verify the Apple sheet on the new EAS development build (simulator needs an Apple ID in Settings)
+- [ ] 46. Verify the Apple sheet: EAS development build `f8e28a93` (commit 7b9ccd1, contains ExpoAppleAuthentication) is installed on the iPhone 17 Pro simulator and loads from Metro; it is signed in as the owner, so sign out → Sign in with Apple (simulator needs an Apple ID in Settings)

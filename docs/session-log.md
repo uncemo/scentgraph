@@ -3,6 +3,13 @@
 Short notes per working session. Newest first. Anything a future session needs to know that
 the code and git history don't already say.
 
+## 2026-12-09 (late) — lead (Sign in with Apple)
+
+- Enabled the Apple provider on Supabase (dashboard): Client IDs `host.exp.Exponent,com.uncemo.scentgraph`, no secret (native id-token flow). Noted in `docs/private/notes.md`.
+- mobile-auth agent built `lib/apple.ts` + Apple button above Google on sign-in/sign-up, `ios.usesAppleSignIn`, plugin; mobile-polish agent made "Change" resume the PATCH-sentiment rank session and passed display names to Avatars.
+- Finding: Expo Go 57.0.9 does not bundle `expo-apple-authentication` (isAvailableAsync false), so the button only exists in development builds. Built EAS development build `f8e28a93` from 7b9ccd1, installed it on the simulator (`eas build:run --id`), confirmed the module is in `ScentGraph.debug.dylib` (38 symbol hits). The dev client carries the owner's signed-in session, so the Apple sheet itself was not tapped.
+- No signing identity on this Mac → the App ID capability for device builds is the owner's step.
+
 ## 2026-12-09 (evening) — lead (v3 Beli-style rebuild)
 
 - Request: "find an online ui/ux template and use it, make it like Beli, finish everything".
