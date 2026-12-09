@@ -27,7 +27,7 @@ async def test_search_and_detail(client, seeded, db_session):
     detail = resp.json()
     assert detail["notes"]["top"][0]["name"] == "Bergamot"
     assert detail["notes"]["heart"] == []
-    assert detail["stats"] == {"tried_count": 0, "avg_score": None}
+    assert detail["stats"] == {"tried_count": 0, "want_count": 0, "avg_score": None}
 
 
 async def test_detail_404(client, seeded):

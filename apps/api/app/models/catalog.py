@@ -1,10 +1,15 @@
 import uuid
 from datetime import datetime
+from decimal import Decimal
 
-from sqlalchemy import DateTime, ForeignKey, UniqueConstraint, Uuid
+from sqlalchemy import JSON, DateTime, ForeignKey, Numeric, Text, UniqueConstraint, Uuid
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, utcnow
+
+# text[] on Postgres; a JSON list on SQLite so the test suite stays portable.
+StringList = ARRAY(Text).with_variant(JSON(), "sqlite")
 
 
 class House(Base):
@@ -13,6 +18,7 @@ class House(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(unique=True)
     slug: Mapped[str] = mapped_column(unique=True)
+    perfume_count: Mapped[int] = mapped_column(default=0)
 
 
 class Perfume(Base):
@@ -26,6 +32,13 @@ class Perfume(Base):
     concentration: Mapped[str | None]
     gender: Mapped[str | None]
     image_url: Mapped[str | None]
+    description: Mapped[str | None]
+    accords: Mapped[list[str]] = mapped_column(StringList, default=list)
+    source: Mapped[str | None]
+    rating: Mapped[Decimal | None] = mapped_column(Numeric(3, 2))
+    rating_count: Mapped[int | None]
+    # lower(unaccent(house || ' ' || name)); set by the import and the migration backfill.
+    search_name: Mapped[str] = mapped_column(default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     house: Mapped[House] = relationship(lazy="joined")
@@ -37,6 +50,7 @@ class Note(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(unique=True)
     family: Mapped[str | None]
+    perfume_count: Mapped[int] = mapped_column(default=0)
 
 
 class PerfumeNote(Base):
