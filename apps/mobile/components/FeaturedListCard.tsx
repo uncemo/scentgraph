@@ -1,6 +1,6 @@
 // Featured list card for the Feed carousel: image tile with the title over a dark wash,
 // "You've tried 3 of 10" under it.
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { makeStyles } from '@/lib/theme';
 import { Tappable } from '@/components/Tappable';
@@ -31,6 +31,7 @@ export function FeaturedListCard({ list, onPress, width = FEATURED_CARD_WIDTH }:
     >
       <View style={[styles.tile, { width, height: width * 0.72 }]}>
         {list.cover_image_url ? <Image source={{ uri: list.cover_image_url }} style={styles.image} contentFit="cover" transition={150} /> : null}
+        <View style={styles.tint} />
         <View style={styles.wash} />
         <Text style={styles.title} numberOfLines={2}>
           {list.title}
@@ -52,6 +53,12 @@ const useStyles = makeStyles((t) => ({
     overflow: 'hidden',
     backgroundColor: t.colors.accentSoft,
     justifyContent: 'flex-end',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: t.colors.hairline,
+  },
+  tint: {
+    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
+    backgroundColor: 'rgba(7,32,31,0.22)',
   },
   image: {
     position: 'absolute',
