@@ -1,52 +1,103 @@
 // Shared profile layout: used by the Profile tab (me) and user/[username] (others).
-import { ReactNode } from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { ReactNode, useCallback, useState } from 'react';
+import { FlatList, Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, fonts, radius, shadow } from '@/constants/theme';
-import { PerfumeRow } from '@/components/PerfumeRow';
+import { getMyPerfumes, getUserPerfumes } from '@/lib/api';
+import { makeStyles, useTheme } from '@/lib/theme';
+import { PerfumeRow, PERFUME_ROW_HEIGHT } from '@/components/PerfumeRow';
 import { Avatar } from '@/components/Avatar';
-import { EmptyView } from '@/components/StateViews';
-import type { PublicProfile } from '@/types/api';
+import { Chip, formatCount } from '@/components/Chip';
+import { AccordChip } from '@/components/NotePill';
+import { SegmentedControl } from '@/components/SegmentedControl';
+import { Icon } from '@/components/Icon';
+import { Button } from '@/components/Button';
+import { EmptyView, ErrorView, ListSkeleton } from '@/components/StateViews';
+import type { MyStats, PerfumeStatus, PublicProfile, UserPerfume } from '@/types/api';
 
-function Stat({ value, label }: { value: number; label: string }) {
+function Stat({ value, label, onPress }: { value: number; label: string; onPress?: () => void }) {
+  const styles = useStyles();
   return (
-    <View style={styles.stat}>
-      <Text style={styles.statValue}>{value}</Text>
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={`${value} ${label}`}
+      style={({ pressed }) => [styles.stat, pressed && { opacity: 0.6 }]}
+    >
+      <Text style={styles.statValue}>{formatCount(value)}</Text>
       <Text style={styles.statLabel}>{label}</Text>
-    </View>
+    </Pressable>
   );
 }
 
 interface ProfileViewProps {
   profile: PublicProfile;
-  /** True for the signed-in user's own profile (amber avatar ring). */
+  /** True for the signed-in user's own profile (amber avatar ring, My Perfumes cache). */
   self?: boolean;
   actions?: ReactNode;
-  /** Rendered above the avatar, inside the safe area (e.g. a back button). */
-  topLeft?: ReactNode;
+  /** Rendered above the avatar, inside the safe area (back / settings buttons). */
+  topBar?: ReactNode;
+  /** Scent profile from /me/stats (self only). */
+  stats?: MyStats | null;
+  statsLoading?: boolean;
   refreshing?: boolean;
   onRefresh?: () => void;
 }
 
-export function ProfileView({ profile, self = false, actions, topLeft, refreshing = false, onRefresh }: ProfileViewProps) {
+export function ProfileView({ profile, self = false, actions, topBar, stats, statsLoading, refreshing = false, onRefresh }: ProfileViewProps) {
+  const t = useTheme();
+  const styles = useStyles();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const top = profile.top ?? [];
+  const [status, setStatus] = useState<PerfumeStatus>('tried');
+
+  const list = useQuery({
+    queryKey: self ? ['myPerfumes', status] : ['userPerfumes', profile.username, status],
+    queryFn: () => (self ? getMyPerfumes(status) : getUserPerfumes(profile.username, status)),
+    // The public profile already carries the ranked list; use it until the full one lands.
+    placeholderData: status === 'tried' ? profile.top : undefined,
+  });
+
+  const renderItem = useCallback(
+    ({ item }: { item: UserPerfume }) => (
+      <PerfumeRow
+        perfume={item.perfume}
+        rank={status === 'tried' ? (item.rank_position ?? undefined) : undefined}
+        score={status === 'tried' ? item.score : undefined}
+        subtitle={item.perfume.house.name}
+        detail={status === 'tried' ? (item.review ? `“${item.review}”` : null) : null}
+        onPress={() => router.push(`/perfume/${item.perfume.id}`)}
+      />
+    ),
+    [router, status]
+  );
+
+  const name = profile.display_name || profile.username;
+  const showScent = self && (statsLoading || (stats && (stats.top_accords.length > 0 || stats.top_houses.length > 0 || stats.comparisons > 0)));
+
   return (
     <FlatList
       style={styles.screen}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + 12 }]}
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]}
       refreshing={refreshing}
       onRefresh={onRefresh}
-      data={top}
+      data={list.data ?? []}
       keyExtractor={(item) => item.id}
+      renderItem={renderItem}
+      extraData={status}
+      getItemLayout={(_, index) => ({ length: PERFUME_ROW_HEIGHT, offset: PERFUME_ROW_HEIGHT * index, index })}
+      initialNumToRender={10}
+      windowSize={7}
       ListHeaderComponent={
         <View>
-          {topLeft ? <View style={styles.topLeft}>{topLeft}</View> : null}
+          {topBar ? <View style={styles.topBar}>{topBar}</View> : null}
           <View style={styles.head}>
             <Avatar username={profile.username} uri={profile.avatar_url} size={92} ring={self} />
-            <Text style={styles.displayName}>{profile.display_name || profile.username}</Text>
+            <Text style={styles.displayName} accessibilityRole="header">
+              {name}
+            </Text>
             <Text style={styles.username}>@{profile.username}</Text>
             {profile.bio ? <Text style={styles.bio}>{profile.bio}</Text> : null}
           </View>
@@ -56,49 +107,112 @@ export function ProfileView({ profile, self = false, actions, topLeft, refreshin
             <View style={styles.statDivider} />
             <Stat value={profile.counts.want} label="want" />
             <View style={styles.statDivider} />
-            <Stat value={profile.counts.followers} label="followers" />
+            <Stat value={profile.counts.followers} label="followers" onPress={() => router.push(`/user/${profile.username}/followers`)} />
             <View style={styles.statDivider} />
-            <Stat value={profile.counts.following} label="following" />
+            <Stat value={profile.counts.following} label="following" onPress={() => router.push(`/user/${profile.username}/following`)} />
           </View>
 
           {actions ? <View style={styles.actions}>{actions}</View> : null}
 
-          <View style={styles.sectionHead}>
-            <Text style={styles.sectionTitle}>Top perfumes</Text>
-            {top.length > 0 ? <Text style={styles.sectionMeta}>best first</Text> : null}
+          {showScent ? (
+            <View style={styles.scentCard}>
+              <View style={styles.scentHead}>
+                <Icon name="color-palette-outline" size={18} color={t.colors.amber} />
+                <Text style={styles.scentTitle}>Your scent profile</Text>
+              </View>
+              {statsLoading || !stats ? (
+                <Text style={styles.scentHint}>Working it out…</Text>
+              ) : (
+                <>
+                  {stats.top_accords.length > 0 ? (
+                    <View style={styles.scentGroup}>
+                      <Text style={styles.scentLabel}>Accords you rank highest</Text>
+                      <View style={styles.wrap}>
+                        {stats.top_accords.slice(0, 6).map((a) => (
+                          <AccordChip key={a.accord} accord={a.accord} size="sm" />
+                        ))}
+                      </View>
+                    </View>
+                  ) : null}
+                  {stats.top_houses.length > 0 ? (
+                    <View style={styles.scentGroup}>
+                      <Text style={styles.scentLabel}>Houses</Text>
+                      <View style={styles.wrap}>
+                        {stats.top_houses.slice(0, 5).map((h) => (
+                          <Chip key={h.house} label={`${h.house} · ${h.count}`} size="sm" />
+                        ))}
+                      </View>
+                    </View>
+                  ) : null}
+                  {stats.top_notes.length > 0 ? (
+                    <View style={styles.scentGroup}>
+                      <Text style={styles.scentLabel}>Notes</Text>
+                      <View style={styles.wrap}>
+                        {stats.top_notes.slice(0, 6).map((n) => (
+                          <Chip key={n.note} label={n.note} size="sm" />
+                        ))}
+                      </View>
+                    </View>
+                  ) : null}
+                  <Text style={styles.scentHint}>
+                    {stats.comparisons > 0 ? `${formatCount(stats.comparisons)} ${stats.comparisons === 1 ? 'comparison' : 'comparisons'} made so far.` : 'Rank a few perfumes to build your profile.'}
+                  </Text>
+                </>
+              )}
+            </View>
+          ) : null}
+
+          <View style={styles.listHead}>
+            <SegmentedControl
+              options={[
+                { value: 'tried', label: 'Ranked', count: profile.counts.tried },
+                { value: 'want', label: 'Want to try', count: profile.counts.want },
+              ]}
+              value={status}
+              onChange={setStatus}
+            />
           </View>
+          {list.isPending && !list.data ? <ListSkeleton rows={4} withRank={status === 'tried'} /> : null}
+          {list.isError ? <ErrorView compact error={list.error} onRetry={list.refetch} /> : null}
         </View>
       }
-      renderItem={({ item }) => (
-        <PerfumeRow
-          perfume={item.perfume}
-          rank={item.rank_position ?? undefined}
-          score={item.score}
-          onPress={() => router.push(`/perfume/${item.perfume.id}`)}
-        />
-      )}
       ListEmptyComponent={
-        <EmptyView
-          icon="podium-outline"
-          title="No rankings yet"
-          hint={self ? 'Perfumes you mark as tried show up here, best first.' : 'Nothing ranked yet.'}
-        />
+        list.isPending || list.isError ? null : (
+          <EmptyView
+            compact
+            icon={status === 'tried' ? 'podium-outline' : 'bookmark-outline'}
+            title={status === 'tried' ? 'No rankings yet' : 'No wants yet'}
+            hint={
+              self
+                ? status === 'tried'
+                  ? 'Perfumes you rank show up here, best first.'
+                  : 'Perfumes you save to try later show up here.'
+                : status === 'tried'
+                  ? `${name} hasn't ranked anything yet.`
+                  : `${name} has no wants yet.`
+            }
+            action={self ? <Button label="Explore perfumes" variant="secondary" size="md" icon="compass-outline" onPress={() => router.navigate('/')} /> : undefined}
+          />
+        )
       }
     />
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   screen: {
     flex: 1,
-    backgroundColor: colors.paper,
+    backgroundColor: t.colors.paper,
   },
   content: {
     paddingBottom: 40,
   },
-  topLeft: {
-    paddingHorizontal: 20,
-    marginBottom: 8,
+  topBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: t.spacing.gutter,
+    marginBottom: 4,
   },
   head: {
     alignItems: 'center',
@@ -107,21 +221,21 @@ const styles = StyleSheet.create({
   },
   displayName: {
     marginTop: 16,
-    fontFamily: fonts.serifBold,
+    fontFamily: t.fonts.serifBold,
     fontSize: 26,
-    color: colors.ink,
+    color: t.colors.ink,
     letterSpacing: -0.3,
     textAlign: 'center',
   },
   username: {
     marginTop: 2,
     fontSize: 15,
-    color: colors.muted,
+    color: t.colors.muted,
   },
   bio: {
     marginTop: 12,
     fontSize: 15,
-    color: colors.ink2,
+    color: t.colors.ink2,
     textAlign: 'center',
     lineHeight: 22,
     maxWidth: 320,
@@ -130,52 +244,78 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     marginTop: 22,
-    marginHorizontal: 20,
-    backgroundColor: colors.card,
+    marginHorizontal: t.spacing.gutter,
+    backgroundColor: t.colors.card,
     borderWidth: 1,
-    borderColor: colors.hairline,
-    borderRadius: radius.l,
-    paddingVertical: 14,
-    ...shadow.card,
+    borderColor: t.colors.hairline,
+    borderRadius: t.radius.l,
+    paddingVertical: 12,
+    ...t.shadow.card,
   },
   stat: {
     flex: 1,
     alignItems: 'center',
+    minHeight: 44,
+    justifyContent: 'center',
   },
   statDivider: {
     width: 1,
     height: 28,
-    backgroundColor: colors.hairline,
+    backgroundColor: t.colors.hairline,
   },
   statValue: {
-    fontFamily: fonts.serifBold,
+    fontFamily: t.fonts.serifBold,
     fontSize: 20,
-    color: colors.ink,
+    color: t.colors.ink,
   },
   statLabel: {
     fontSize: 12,
-    color: colors.muted,
+    color: t.colors.muted,
     marginTop: 2,
   },
   actions: {
     marginTop: 16,
-    paddingHorizontal: 20,
+    paddingHorizontal: t.spacing.gutter,
   },
-  sectionHead: {
+  scentCard: {
+    marginTop: 20,
+    marginHorizontal: t.spacing.gutter,
+    backgroundColor: t.colors.card,
+    borderWidth: 1,
+    borderColor: t.colors.hairline,
+    borderRadius: t.radius.l,
+    padding: 16,
+    gap: 14,
+    ...t.shadow.card,
+  },
+  scentHead: {
     flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    marginTop: 32,
-    marginBottom: 6,
-    paddingHorizontal: 20,
+    alignItems: 'center',
+    gap: 8,
   },
-  sectionTitle: {
-    fontFamily: fonts.serif,
-    fontSize: 20,
-    color: colors.ink,
+  scentTitle: {
+    ...t.type.h3,
+    color: t.colors.ink,
   },
-  sectionMeta: {
-    fontSize: 12,
-    color: colors.muted,
+  scentGroup: {
+    gap: 8,
   },
-});
+  scentLabel: {
+    ...t.type.eyebrow,
+    color: t.colors.muted,
+  },
+  wrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  scentHint: {
+    fontSize: 13,
+    color: t.colors.muted,
+  },
+  listHead: {
+    marginTop: 28,
+    marginBottom: 8,
+    paddingHorizontal: t.spacing.gutter,
+  },
+}));

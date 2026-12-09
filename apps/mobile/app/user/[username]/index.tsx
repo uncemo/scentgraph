@@ -1,72 +1,79 @@
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { followUser, getUser, unfollowUser } from '@/lib/api';
-import { colors } from '@/constants/theme';
+import { useQuery } from '@tanstack/react-query';
+import { getMe, getUser } from '@/lib/api';
+import { makeStyles } from '@/lib/theme';
 import { ProfileView } from '@/components/ProfileView';
-import { Button, IconButton } from '@/components/Button';
-import { ErrorView, LoadingView } from '@/components/StateViews';
-import { useToast } from '@/components/Toast';
+import { IconButton } from '@/components/Button';
+import { FollowButton } from '@/components/FollowButton';
+import { ErrorView, ProfileSkeleton } from '@/components/StateViews';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function UserProfile() {
   const { username } = useLocalSearchParams<{ username: string }>();
+  const styles = useStyles();
   const router = useRouter();
-  const queryClient = useQueryClient();
-  const toast = useToast();
+  const insets = useSafeAreaInsets();
 
   const { data, isPending, isError, error, refetch, isRefetching } = useQuery({
     queryKey: ['user', username],
     queryFn: () => getUser(username),
   });
+  const me = useQuery({ queryKey: ['me'], queryFn: getMe });
+  const isSelf = me.data?.username === username;
 
-  const followMutation = useMutation({
-    mutationFn: (follow: boolean) => (follow ? followUser(data!.id) : unfollowUser(data!.id)),
-    onSuccess: (_, follow) => {
-      queryClient.invalidateQueries({ queryKey: ['user', username] });
-      queryClient.invalidateQueries({ queryKey: ['feed'] });
-      queryClient.invalidateQueries({ queryKey: ['me'] });
-      toast.show(follow ? `Following @${username}` : `Unfollowed @${username}`);
-    },
-    onError: (e, follow) =>
-      toast.error(`Could not ${follow ? 'follow' : 'unfollow'}: ${e.message}`, {
-        action: { label: 'Retry', onPress: () => followMutation.mutate(follow) },
-      }),
-  });
+  const back = <IconButton icon="chevron-back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} accessibilityLabel="Back" />;
 
-  if (isPending) return <LoadingView />;
-  if (isError) return <ErrorView message={error.message} onRetry={refetch} />;
-
-  const following = data.is_following;
+  if (isPending) {
+    return (
+      <View style={styles.screen}>
+        <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>{back}</View>
+        <ProfileSkeleton />
+      </View>
+    );
+  }
+  if (isError) {
+    return (
+      <View style={styles.screen}>
+        <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>{back}</View>
+        <ErrorView error={error} onRetry={refetch} />
+      </View>
+    );
+  }
 
   return (
     <View style={styles.screen}>
       <ProfileView
         profile={data}
+        self={isSelf}
         refreshing={isRefetching}
         onRefresh={refetch}
-        topLeft={<IconButton icon="chevron-back" onPress={() => router.back()} accessibilityLabel="Back" />}
+        topBar={
+          <>
+            {back}
+            <View />
+          </>
+        }
         actions={
-          <View style={styles.actions}>
-            <Button
-              label={following ? 'Following' : 'Follow'}
-              icon={following ? 'checkmark' : 'person-add-outline'}
-              variant={following ? 'secondary' : 'primary'}
-              size="md"
-              loading={followMutation.isPending}
-              onPress={() => followMutation.mutate(!following)}
-              style={styles.followBtn}
-            />
-          </View>
+          isSelf ? null : (
+            <View style={styles.actions}>
+              <FollowButton userId={data.id} username={data.username} following={data.is_following} style={styles.followBtn} />
+            </View>
+          )
         }
       />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   screen: {
     flex: 1,
-    backgroundColor: colors.paper,
+    backgroundColor: t.colors.paper,
+  },
+  topBar: {
+    paddingHorizontal: t.spacing.gutter,
+    flexDirection: 'row',
   },
   actions: {
     alignItems: 'center',
@@ -74,4 +81,4 @@ const styles = StyleSheet.create({
   followBtn: {
     minWidth: 180,
   },
-});
+}));
