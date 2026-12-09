@@ -2,7 +2,9 @@
 import { ReactNode, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, TextInputProps, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as AppleAuthentication from 'expo-apple-authentication';
 import { makeStyles, useTheme } from '@/lib/theme';
+import { useAppleSignInAvailable } from '@/lib/apple';
 import { webInputReset } from '@/constants/theme';
 import { Icon, IconName } from '@/components/Icon';
 import { Button } from '@/components/Button';
@@ -151,6 +153,48 @@ export function GoogleButton({ label, onPress, disabled, loading }: { label: str
   );
 }
 
+/**
+ * Apple's own button (ASAuthorizationAppleIDButton), which is the only way to be sure the
+ * branding passes App Review. iOS only: renders nothing elsewhere and until the availability
+ * check resolves. Apple asks for it to sit above other third-party sign-in buttons.
+ */
+export function AppleButton({
+  type,
+  onPress,
+  disabled,
+  loading,
+}: {
+  type: 'sign-in' | 'continue';
+  onPress: () => void;
+  disabled?: boolean;
+  loading?: boolean;
+}) {
+  const t = useTheme();
+  const styles = useStyles();
+  const available = useAppleSignInAvailable();
+  if (!available) return null;
+  const inert = !!disabled || !!loading;
+  return (
+    <View
+      style={[styles.appleWrap, inert && styles.dim]}
+      pointerEvents={inert ? 'none' : 'auto'}
+      accessibilityState={{ disabled: inert, busy: !!loading }}
+    >
+      <AppleAuthentication.AppleAuthenticationButton
+        buttonType={
+          type === 'continue'
+            ? AppleAuthentication.AppleAuthenticationButtonType.CONTINUE
+            : AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN
+        }
+        buttonStyle={t.isDark ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+        cornerRadius={t.radius.pill}
+        style={styles.appleButton}
+        onPress={onPress}
+      />
+    </View>
+  );
+}
+
 export function FormError({ message }: { message: string | null }) {
   const t = useTheme();
   const styles = useStyles();
@@ -296,6 +340,7 @@ const useStyles = makeStyles((t) => ({
     fontSize: 13,
     color: t.colors.muted,
   },
+  // Google and Apple share one geometry: 52 pt pill, same as Apple's native button below.
   googleButton: {
     flexDirection: 'row',
     justifyContent: 'center',
@@ -304,8 +349,15 @@ const useStyles = makeStyles((t) => ({
     borderWidth: 1.5,
     borderColor: t.colors.hairline,
     backgroundColor: t.colors.card,
-    borderRadius: t.radius.m,
-    height: 54,
+    borderRadius: t.radius.pill,
+    height: 52,
+  },
+  appleWrap: {
+    width: '100%',
+  },
+  appleButton: {
+    width: '100%',
+    height: 52,
   },
   dim: {
     opacity: 0.6,

@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { Pressable, Text } from 'react-native';
 import { Link } from 'expo-router';
 import { supabase } from '@/lib/supabase';
+import { useQueryClient } from '@tanstack/react-query';
 import { signInWithGoogle } from '@/lib/oauth';
-import { AuthScreen, Field, FormError, GoogleButton, OrDivider } from '@/components/AuthForm';
+import { signInWithApple } from '@/lib/apple';
+import { AppleButton, AuthScreen, Field, FormError, GoogleButton, OrDivider } from '@/components/AuthForm';
 import { PillButton } from '@/components/PillButton';
 import { makeStyles } from '@/lib/theme';
 import { haptic } from '@/lib/haptics';
@@ -15,6 +17,9 @@ export default function SignIn() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
+  const [appleBusy, setAppleBusy] = useState(false);
+  const queryClient = useQueryClient();
+  const anyBusy = busy || googleBusy || appleBusy;
 
   async function handleSignIn() {
     if (!email || !password) return;
@@ -36,6 +41,22 @@ export default function SignIn() {
     setGoogleBusy(false);
     if (!result.ok && 'error' in result) setError(result.error);
     // Cancelled: stay on the screen silently. Success: the auth gate redirects.
+  }
+
+  async function handleApple() {
+    setError(null);
+    setAppleBusy(true);
+    const result = await signInWithApple();
+    setAppleBusy(false);
+    if (!result.ok) {
+      if ('error' in result) {
+        haptic.error();
+        setError(result.error);
+      }
+      return;
+    }
+    // A first Apple sign-in may have just filled display_name; make sure /me is re-read.
+    queryClient.invalidateQueries({ queryKey: ['me'] });
   }
 
   return (
@@ -75,9 +96,10 @@ export default function SignIn() {
         onSubmitEditing={handleSignIn}
       />
       <FormError message={error} />
-      <PillButton label="Sign in" size="lg" fullWidth onPress={handleSignIn} loading={busy} disabled={!email || !password || googleBusy} style={styles.primary} />
+      <PillButton label="Sign in" size="lg" fullWidth onPress={handleSignIn} loading={busy} disabled={!email || !password || googleBusy || appleBusy} style={styles.primary} />
       <OrDivider />
-      <GoogleButton label="Continue with Google" onPress={handleGoogle} loading={googleBusy} disabled={busy} />
+      <AppleButton type="sign-in" onPress={handleApple} loading={appleBusy} disabled={anyBusy && !appleBusy} />
+      <GoogleButton label="Continue with Google" onPress={handleGoogle} loading={googleBusy} disabled={anyBusy && !googleBusy} />
     </AuthScreen>
   );
 }

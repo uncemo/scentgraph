@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { Pressable, Text } from 'react-native';
 import { Link } from 'expo-router';
 import { supabase } from '@/lib/supabase';
+import { useQueryClient } from '@tanstack/react-query';
 import { signInWithGoogle } from '@/lib/oauth';
-import { AuthScreen, Field, FormError, FormNotice, GoogleButton, OrDivider } from '@/components/AuthForm';
+import { signInWithApple } from '@/lib/apple';
+import { AppleButton, AuthScreen, Field, FormError, FormNotice, GoogleButton, OrDivider } from '@/components/AuthForm';
 import { PillButton } from '@/components/PillButton';
 import { normalizeUsername, usernameProblem } from '@/lib/username';
 import { makeStyles } from '@/lib/theme';
@@ -18,6 +20,9 @@ export default function SignUp() {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
+  const [appleBusy, setAppleBusy] = useState(false);
+  const queryClient = useQueryClient();
+  const anyBusy = busy || googleBusy || appleBusy;
 
   const clean = normalizeUsername(username);
   const liveProblem = username.length >= 3 ? usernameProblem(clean) : null;
@@ -59,6 +64,23 @@ export default function SignUp() {
     const result = await signInWithGoogle();
     setGoogleBusy(false);
     if (!result.ok && 'error' in result) setError(result.error);
+  }
+
+  async function handleApple() {
+    setError(null);
+    setNotice(null);
+    setAppleBusy(true);
+    const result = await signInWithApple();
+    setAppleBusy(false);
+    if (!result.ok) {
+      if ('error' in result) {
+        haptic.error();
+        setError(result.error);
+      }
+      return;
+    }
+    // A first Apple sign-in may have just filled display_name; make sure /me is re-read.
+    queryClient.invalidateQueries({ queryKey: ['me'] });
   }
 
   return (
@@ -110,9 +132,10 @@ export default function SignUp() {
       />
       <FormError message={error} />
       <FormNotice message={notice} />
-      <PillButton label="Create account" size="lg" fullWidth onPress={handleSignUp} loading={busy} disabled={!email || !password || !username || googleBusy} style={styles.primary} />
+      <PillButton label="Create account" size="lg" fullWidth onPress={handleSignUp} loading={busy} disabled={!email || !password || !username || googleBusy || appleBusy} style={styles.primary} />
       <OrDivider />
-      <GoogleButton label="Continue with Google" onPress={handleGoogle} loading={googleBusy} disabled={busy} />
+      <AppleButton type="continue" onPress={handleApple} loading={appleBusy} disabled={anyBusy && !appleBusy} />
+      <GoogleButton label="Continue with Google" onPress={handleGoogle} loading={googleBusy} disabled={anyBusy && !googleBusy} />
     </AuthScreen>
   );
 }

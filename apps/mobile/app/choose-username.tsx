@@ -16,7 +16,9 @@ export default function ChooseUsername() {
   const { session } = useSession();
   const queryClient = useQueryClient();
   const meta = session?.user.user_metadata ?? {};
-  const [username, setUsername] = useState(() => suggestUsername([meta.preferred_username, meta.full_name, meta.name, session?.user.email]));
+  // Apple's "Hide My Email" hands us a random @privaterelay.appleid.com address: no use as a handle.
+  const email = session?.user.email?.endsWith('@privaterelay.appleid.com') ? null : session?.user.email;
+  const [username, setUsername] = useState(() => suggestUsername([meta.preferred_username, meta.full_name, meta.name, email]));
   const [error, setError] = useState<string | null>(null);
 
   const save = useMutation({
