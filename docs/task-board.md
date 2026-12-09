@@ -40,3 +40,16 @@
 - [x] 27. UI overhaul: design tokens, SVG bottles, icons, rebuilt every screen — 2026-10-14
 - [x] 28. Fix feed (`items`) and profile (`top`) schema mismatches that crashed those screens — 2026-10-14
 - [ ] 25. Keep docs updated (ongoing — README + docs/session-log.md)
+
+## Phase E — v2 (2026-12-09, multi-agent build)
+- [x] 29. Catalogue of 57k perfumes: build script, migration 0003, bulk importer, applied to Supabase
+- [x] 30. API v2: paged trigram search + filters, discover, houses, notes, user suggestions, me/stats, 503 handling
+- [x] 31. Mobile v2: themes (light/dark), Explore + filters, detail/house/rank/my-perfumes/feed/profile/users redesign, onboarding, settings
+- [x] 32. Mobile verification in web harness (VERIFY.md: 47 ✅, 11 device-only ◻)
+- [x] 33. PKCE S256 WebCrypto polyfill
+- [x] 34. CI (pytest + tsc) on GitHub Actions
+- [x] 35. Local Postgres dev workflow (local_db.sh, dev_token.py)
+- [ ] 36. EAS simulator development build (started 2026-12-09; see session log for result)
+- [ ] 37. Catalogue licensing review before public launch (Fragrantica-derived data)
+- [ ] 24b. Railway deploy — still needs the owner to run the variables + `railway up` commands
+

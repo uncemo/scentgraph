@@ -63,32 +63,40 @@ API and mobile app are filled in and gitignored.
 - The app's own sign-up flow has not been tested, because email confirmation is on in Supabase
   and the built-in mailer allows only a few emails per hour.
 
-## Where we left off (2026-10-14)
+## Where we left off (2026-12-09)
 
-**Done**
+**Done today (multi-agent build: data, api, mobile specialists + lead)**
 
-- One private GitHub repo (`uncemo/scentgraph_solo`); the public one is gone.
-- Google sign-in is fully configured on Google Cloud and Supabase (see "Google sign-in
-  setup" — all steps done). Only the in-simulator tap-through is still pending.
-- Username picker for OAuth users shipped (`app/choose-username.tsx`, `PATCH /me` with
-  `username`).
-- Local API now connects through the Supabase **session pooler** (IPv4). The direct DB host is
-  IPv6-only and fails to resolve on IPv4-only networks, which showed up as 500s on every
-  DB-backed endpoint.
+- **Catalogue: 57,262 perfumes / 3,889 houses / 1,668 notes / 503k note links** imported into
+  Supabase. Built by `apps/api/scripts/build_catalogue.py` from the Decant project's public
+  Fragrantica-derived dump (provenance + caveats in `data/catalogue/README.md`; the JSONL is
+  gitignored, regenerate with the command there). **Licensing is not formally stated** — review
+  before a public launch (descriptions are Fragrantica copy, images hotlink their CDN).
+- **API v2** (`supabase/migrations/0003_catalogue.sql`, applied): paged `/perfumes` with trigram
+  search + filters (house, note, accord, gender, concentration, year) + sorts, `/perfumes/{id}`
+  with stats/similar/me, `/houses`, `/houses/{slug}`, `/notes`, `/discover` (cached), `/users?q`
+  (suggestions when empty), `/me/stats`, 503 on DB loss, want→tried upgrade in place. 41 tests
+  (+4 Postgres-only). Search p95 17 ms server-side on 57k rows; ~130–350 ms from a laptop.
+- **Mobile v2**: light/dark theme tokens, Explore (discover carousels, filters sheet, infinite
+  scroll), redesigned detail/house/rank/my-perfumes/feed/profile/user screens, people search,
+  onboarding, settings, PKCE S256 via WebCrypto polyfill. 47 checklist items verified in the web
+  harness (`apps/mobile/VERIFY.md`); boots in the simulator.
+- **Local dev without Supabase**: Postgres 17 via Homebrew, `apps/api/scripts/local_db.sh`,
+  `scripts/dev_token.py`. See "Running locally".
+- **CI**: `.github/workflows/ci.yml` runs pytest + tsc on push (green).
+- **EAS**: `expo-dev-client`, bundle id `com.uncemo.scentgraph`, Supabase public vars registered
+  as EAS environment variables for development/preview/production.
+- Supabase free tier allows 2 active projects per owner: **knowledge app was paused** (owner's
+  decision) so ScentGraph could be resumed. Resume it again from the dashboard when needed.
 
 **Pick up here**
 
-1. `nslookup <ref>.supabase.co` (free tier pauses after ~7 idle days; restore from the dashboard).
-2. Start both halves:
-   ```bash
-   cd apps/api && .venv/bin/uvicorn app.main:app --reload
-   ```
-   ```bash
-   cd apps/mobile && npx expo start --port 8082   # then press i
-   ```
-3. In the simulator: Profile → Sign out → **Continue with Google** → log in → pick a username
-   → walk search → detail → tried/rank → my perfumes → profile/follow → feed.
-4. Log anything broken in `docs/session-log.md`, fix it, then continue with "Needed updates".
+1. `curl -s https://<ref>.supabase.co/auth/v1/health -H "apikey: $EXPO_PUBLIC_SUPABASE_ANON_KEY"`
+   (free tier pauses after ~7 idle days; restore from the dashboard).
+2. Start both halves (`apps/api`: `.venv/bin/uvicorn app.main:app --reload`; `apps/mobile`:
+   `npx expo start --port 8082`, press `i`).
+3. Railway deploy — see "Needed updates" item 3. The CLI steps need the owner's terminal.
+4. On a real device: Continue with Google, haptics, keyboard avoidance (VERIFY.md ◻ items).
 
 **Housekeeping reminder.** `apps/api/.env`, `apps/mobile/.env` and `docs/private/notes.md` exist
 only on the dev Mac. Keep a copy in a password manager so a fresh clone can be made to work.
