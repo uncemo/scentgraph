@@ -25,9 +25,9 @@ create index user_perfumes_perfume_idx on user_perfumes (perfume_id);
 -- 1. The import upserts on (house, lower(name)), so that key must be unique for ON CONFLICT.
 --    The existing unique (house_id, name) is case-sensitive and stays.
 create unique index perfumes_house_lower_name_idx on perfumes (house_id, lower(name));
--- 2. Prefix matches (search_name like 'dior sau%') use a btree; the trigram GIN handles the
---    fuzzy part. Default "popular" ordering with no filter reads the top of this index.
-create index perfumes_search_prefix_idx on perfumes (search_name text_pattern_ops);
+-- 2. Default "popular" ordering with no filter reads the top of this index.
+--    (No btree on search_name on purpose: the trigram GIN already serves LIKE 'prefix%', and a
+--    narrow btree tempted the planner into 130 ms index-only scans for long queries.)
 create index perfumes_popular_idx on perfumes (rating_count desc nulls last, rating desc nulls last);
 
 -- Counts --------------------------------------------------------------------
