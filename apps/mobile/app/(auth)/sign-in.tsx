@@ -1,12 +1,14 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, Text } from 'react-native';
 import { Link } from 'expo-router';
 import { supabase } from '@/lib/supabase';
 import { signInWithGoogle } from '@/lib/oauth';
 import { AuthScreen, Field, FormError, GoogleButton, OrDivider, PrimaryButton } from '@/components/AuthForm';
-import { colors, fonts } from '@/constants/theme';
+import { makeStyles } from '@/lib/theme';
+import { haptic } from '@/lib/haptics';
 
 export default function SignIn() {
+  const styles = useStyles();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -14,11 +16,15 @@ export default function SignIn() {
   const [googleBusy, setGoogleBusy] = useState(false);
 
   async function handleSignIn() {
+    if (!email || !password) return;
     setError(null);
     setBusy(true);
     const { error: authError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     setBusy(false);
-    if (authError) setError(authError.message);
+    if (authError) {
+      haptic.error();
+      setError(authError.message === 'Invalid login credentials' ? 'Email or password is wrong.' : authError.message);
+    }
     // On success the auth gate in the root layout redirects to the tabs.
   }
 
@@ -37,7 +43,7 @@ export default function SignIn() {
       subtitle="Sign in to keep ranking."
       footer={
         <Link href="/sign-up" asChild>
-          <Pressable hitSlop={8}>
+          <Pressable hitSlop={8} accessibilityRole="link" style={styles.switch}>
             <Text style={styles.switchText}>
               New here? <Text style={styles.switchAccent}>Create an account</Text>
             </Text>
@@ -75,13 +81,17 @@ export default function SignIn() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
+  switch: {
+    minHeight: 44,
+    justifyContent: 'center',
+  },
   switchText: {
     fontSize: 15,
-    color: colors.muted,
+    color: t.colors.muted,
   },
   switchAccent: {
-    fontFamily: fonts.serif,
-    color: colors.amber,
+    fontFamily: t.fonts.serif,
+    color: t.colors.amber,
   },
-});
+}));

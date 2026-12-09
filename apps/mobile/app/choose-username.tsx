@@ -1,31 +1,33 @@
 // Shown once after an OAuth sign-up: the profile trigger gave the account a placeholder
 // username (user_xxxxxxxx), and the root AuthGate keeps routing here until it's replaced.
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ApiError, updateMe } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { normalizeUsername, suggestUsername, usernameProblem } from '@/lib/username';
 import { AuthScreen, Field, FormError, PrimaryButton } from '@/components/AuthForm';
-import { colors, fonts } from '@/constants/theme';
+import { makeStyles } from '@/lib/theme';
+import { haptic } from '@/lib/haptics';
 
 export default function ChooseUsername() {
+  const styles = useStyles();
   const { session } = useSession();
   const queryClient = useQueryClient();
   const meta = session?.user.user_metadata ?? {};
-  const [username, setUsername] = useState(() =>
-    suggestUsername([meta.preferred_username, meta.full_name, meta.name, session?.user.email])
-  );
+  const [username, setUsername] = useState(() => suggestUsername([meta.preferred_username, meta.full_name, meta.name, session?.user.email]));
   const [error, setError] = useState<string | null>(null);
 
   const save = useMutation({
     mutationFn: (value: string) => updateMe({ username: value }),
     onSuccess: () => {
+      haptic.success();
       // The AuthGate watches ['me']; once the username is no longer a placeholder it
       // routes to the tabs.
       queryClient.invalidateQueries({ queryKey: ['me'] });
     },
     onError: (err) => {
+      haptic.error();
       setError(err instanceof ApiError && err.status === 409 ? 'That username is taken.' : err.message);
     },
   });
@@ -69,7 +71,7 @@ export default function ChooseUsername() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   preview: {
     flexDirection: 'row',
     alignItems: 'baseline',
@@ -78,11 +80,11 @@ const styles = StyleSheet.create({
   },
   previewLabel: {
     fontSize: 13,
-    color: colors.muted,
+    color: t.colors.muted,
   },
   previewHandle: {
-    fontFamily: fonts.serif,
+    fontFamily: t.fonts.serif,
     fontSize: 16,
-    color: colors.amber,
+    color: t.colors.amber,
   },
-});
+}));

@@ -1,13 +1,15 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, Text } from 'react-native';
 import { Link } from 'expo-router';
 import { supabase } from '@/lib/supabase';
 import { signInWithGoogle } from '@/lib/oauth';
 import { AuthScreen, Field, FormError, FormNotice, GoogleButton, OrDivider, PrimaryButton } from '@/components/AuthForm';
 import { normalizeUsername, usernameProblem } from '@/lib/username';
-import { colors, fonts } from '@/constants/theme';
+import { makeStyles } from '@/lib/theme';
+import { haptic } from '@/lib/haptics';
 
 export default function SignUp() {
+  const styles = useStyles();
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -16,27 +18,35 @@ export default function SignUp() {
   const [busy, setBusy] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
 
+  const clean = normalizeUsername(username);
+  const liveProblem = username.length >= 3 ? usernameProblem(clean) : null;
+
   async function handleSignUp() {
     setError(null);
     setNotice(null);
-    const cleanUsername = normalizeUsername(username);
-    const problem = usernameProblem(cleanUsername);
+    const problem = usernameProblem(clean);
     if (problem) {
       setError(problem);
+      return;
+    }
+    if (password.length < 6) {
+      setError('Password needs at least 6 characters.');
       return;
     }
     setBusy(true);
     const { data, error: authError } = await supabase.auth.signUp({
       email: email.trim(),
       password,
-      options: { data: { username: cleanUsername } },
+      options: { data: { username: clean } },
     });
     setBusy(false);
     if (authError) {
+      haptic.error();
       setError(authError.message);
       return;
     }
     if (!data.session) {
+      haptic.success();
       setNotice('Check your email to confirm your account, then sign in.');
     }
     // With email confirmation off, a session exists and the auth gate redirects.
@@ -56,7 +66,7 @@ export default function SignUp() {
       subtitle="Rank what you've smelled. Find what's next."
       footer={
         <Link href="/sign-in" asChild>
-          <Pressable hitSlop={8}>
+          <Pressable hitSlop={8} accessibilityRole="link" style={styles.switch}>
             <Text style={styles.switchText}>
               Already have an account? <Text style={styles.switchAccent}>Sign in</Text>
             </Text>
@@ -73,7 +83,7 @@ export default function SignUp() {
         value={username}
         onChangeText={setUsername}
         returnKeyType="next"
-        hint="3–20 characters: lowercase letters, numbers, underscores."
+        hint={liveProblem ?? (clean ? `You'll be @${clean}` : '3–20 characters: lowercase letters, numbers, underscores.')}
       />
       <Field
         icon="mail-outline"
@@ -99,25 +109,24 @@ export default function SignUp() {
       />
       <FormError message={error} />
       <FormNotice message={notice} />
-      <PrimaryButton
-        label="Create account"
-        onPress={handleSignUp}
-        loading={busy}
-        disabled={!email || !password || !username || googleBusy}
-      />
+      <PrimaryButton label="Create account" onPress={handleSignUp} loading={busy} disabled={!email || !password || !username || googleBusy} />
       <OrDivider />
       <GoogleButton label="Continue with Google" onPress={handleGoogle} loading={googleBusy} disabled={busy} />
     </AuthScreen>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
+  switch: {
+    minHeight: 44,
+    justifyContent: 'center',
+  },
   switchText: {
     fontSize: 15,
-    color: colors.muted,
+    color: t.colors.muted,
   },
   switchAccent: {
-    fontFamily: fonts.serif,
-    color: colors.amber,
+    fontFamily: t.fonts.serif,
+    color: t.colors.amber,
   },
-});
+}));
