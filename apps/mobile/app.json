@@ -8,14 +8,16 @@
     "scheme": "scentgraph",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": false
+      "supportsTablet": false,
+      "bundleIdentifier": "com.uncemo.scentgraph"
     },
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#FAF8F4",
         "foregroundImage": "./assets/images/android-icon-foreground.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.uncemo.scentgraph"
     },
     "web": {
       "output": "static",
