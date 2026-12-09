@@ -1,4 +1,4 @@
-import { FlatList, Pressable, Text, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { getFeed, searchUsers } from '@/lib/api';
@@ -87,12 +87,13 @@ function FeedCard({ event }: { event: FeedEvent }) {
   );
 }
 
-function Suggestions() {
+function Suggestions({ refreshing, onRefresh }: { refreshing: boolean; onRefresh: () => void }) {
+  const t = useTheme();
   const styles = useStyles();
   const router = useRouter();
   const people = useQuery({ queryKey: ['users', ''], queryFn: () => searchUsers({ q: '', limit: 5 }), retry: 0 });
   return (
-    <View style={styles.suggest}>
+    <ScrollView style={styles.suggest} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={t.colors.amber} />}>
       <EmptyView
         compact
         icon="people-outline"
@@ -113,7 +114,7 @@ function Suggestions() {
           ))}
         </View>
       ) : null}
-    </View>
+    </ScrollView>
   );
 }
 
@@ -137,7 +138,7 @@ export default function Feed() {
       ) : isError ? (
         <ErrorView error={error} onRetry={refetch} />
       ) : events.length === 0 ? (
-        <Suggestions />
+        <Suggestions refreshing={isRefetching} onRefresh={refetch} />
       ) : (
         <FlatList
           data={events}

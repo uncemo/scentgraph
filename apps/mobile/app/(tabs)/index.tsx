@@ -1,7 +1,7 @@
 // Explore — the default tab. Discover sections when the search is empty; filtered,
 // infinitely scrolling results when there is a query or an active filter.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { getDiscover, PAGE_SIZE, searchPerfumes } from '@/lib/api';
@@ -157,7 +157,7 @@ export default function ExploreScreen() {
           contentContainerStyle={styles.discover}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
-          refreshControl={undefined}
+          refreshControl={<RefreshControl refreshing={discover.isRefetching} onRefresh={discover.refetch} tintColor={t.colors.amber} />}
         >
           {recent.length > 0 ? (
             <View style={styles.recent}>

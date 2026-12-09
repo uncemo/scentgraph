@@ -1,6 +1,7 @@
 // Shared loading / empty / error views so every screen handles all three states.
 import { ReactNode, useEffect, useRef } from 'react';
 import { ActivityIndicator, Animated, StyleProp, View, ViewStyle, Text } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, useTheme } from '@/lib/theme';
 import { Icon, IconName } from '@/components/Icon';
 import { Button } from '@/components/Button';
@@ -166,8 +167,9 @@ export function DetailSkeleton() {
 /** Skeleton for profile headers. */
 export function ProfileSkeleton() {
   const styles = useStyles();
+  const insets = useSafeAreaInsets();
   return (
-    <View style={styles.detailSkeleton} accessibilityLabel="Loading profile">
+    <View style={[styles.detailSkeleton, styles.fill, { paddingTop: insets.top + 12 }]} accessibilityLabel="Loading profile">
       <SkeletonBlock width={92} height={92} radius={46} style={{ alignSelf: 'center', marginTop: 24 }} />
       <SkeletonBlock width="50%" height={24} style={{ alignSelf: 'center', marginTop: 16 }} />
       <SkeletonBlock width="30%" height={14} style={{ alignSelf: 'center', marginTop: 8 }} />
@@ -267,6 +269,10 @@ const useStyles = makeStyles((t) => ({
   detailSkeleton: {
     paddingHorizontal: t.spacing.gutter,
     paddingTop: 12,
+  },
+  fill: {
+    flex: 1,
+    backgroundColor: t.colors.paper,
   },
   skeletonChips: {
     flexDirection: 'row',

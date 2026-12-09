@@ -87,7 +87,6 @@ export default function MyPerfumes() {
       ) : (
         <PerfumeRow
           perfume={item.perfume}
-          detail={null}
           onPress={() => router.push(`/perfume/${item.perfume.id}`)}
           onLongPress={() => {
             haptic.light();
