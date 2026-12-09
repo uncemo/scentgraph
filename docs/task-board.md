@@ -31,7 +31,7 @@
 
 ## Phase D — Ship prep
 - [x] 24a. API: production guardrails (`ENVIRONMENT`, CORS lockdown), Dockerfile, `railway.json`
-- [ ] 24b. Deploy API to Railway — project `scentgraph-api`, service `api`, variables and domain set 2026-10-14; **run `railway up --service api` from `apps/api`**, then check `/health`
+- [x] 24b. Deploy API to Railway — deployed 2026-12-09, `/health` → production
 - [x] 24c. Mobile: `eas.json` development/preview/production profiles (2026-10-14; put the Railway domain into the preview/production `EXPO_PUBLIC_API_URL`); EAS project `@uncemo/scentgraph` linked
 - [ ] 24d. EAS build → TestFlight (needs Apple Developer + Expo accounts)
 - [ ] 24e. Re-enable email confirmation with a real mail provider (Resend/Postmark) before launch
@@ -51,7 +51,7 @@
 - [x] 35. Local Postgres dev workflow (local_db.sh, dev_token.py)
 - [x] 36. EAS simulator development build — built, installed and launched on iPhone 17 Pro 2026-12-09 (`eas build:run -p ios --latest`); needs a tap to confirm 'Open in ScentGraph' and then loads from Metro
 - [ ] 37. Catalogue licensing review before public launch (Fragrantica-derived data)
-- [ ] 24b. Railway deploy — still needs the owner to run the variables + `railway up` commands
+- [x] 24b. Railway deploy — variables set + `railway up` 2026-12-09; `/health` production OK on api-production-f2bb0.up.railway.app
 
 
 ## Phase F — v3 Beli-style rebuild (2026-12-09 evening, multi-agent)

@@ -3,6 +3,15 @@
 Short notes per working session. Newest first. Anything a future session needs to know that
 the code and git history don't already say.
 
+## 2026-12-09 (night) — lead (Railway deploy)
+
+- Set the production variables on Railway service `api` from the local `.env` (ENVIRONMENT,
+  DATABASE_URL session pooler, SUPABASE_URL, SUPABASE_JWT_SECRET, empty CORS_ORIGINS) and ran
+  `railway up --service api --detach`; build SUCCESS in ~1 min. Verified on the public domain:
+  `/health` production, `/v1/lists/featured` 10 lists, `/v1/perfumes?q=sauvage`, `/v1/discover`,
+  dev-secret HS256 token → 401. Railway warns that `railway.json` config-as-code is deprecated
+  (`railway config migrate`); left as is, deploy honoured it.
+
 ## 2026-12-09 (late) — lead (Sign in with Apple)
 
 - Enabled the Apple provider on Supabase (dashboard): Client IDs `host.exp.Exponent,com.uncemo.scentgraph`, no secret (native id-token flow). Noted in `docs/private/notes.md`.

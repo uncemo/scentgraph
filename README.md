@@ -92,7 +92,7 @@ API and mobile app are filled in and gitignored.
 
 **Pick up here**
 
-1. Railway deploy — "Needed updates" item 3 (owner's terminal).
+1. ~~Railway deploy~~ done 2026-12-09 — API live at `https://api-production-f2bb0.up.railway.app`.
 2. Real device: Continue with Google, haptics, keyboard, pull-to-refresh (VERIFY.md ◻ items).
 3. Catalogue licensing decision before any public launch (task-board 37).
 4. Sign in with Apple: install the latest EAS development build on the simulator
@@ -131,7 +131,7 @@ API and mobile app are filled in and gitignored.
    (free tier pauses after ~7 idle days; restore from the dashboard).
 2. Start both halves (`apps/api`: `.venv/bin/uvicorn app.main:app --reload`; `apps/mobile`:
    `npx expo start --port 8082`, press `i`).
-3. Railway deploy — see "Needed updates" item 3. The CLI steps need the owner's terminal.
+3. ~~Railway deploy~~ — done 2026-12-09 (see "Needed updates" item 3).
 4. On a real device: Continue with Google, haptics, keyboard avoidance (VERIFY.md ◻ items).
 
 **Housekeeping reminder.** `apps/api/.env`, `apps/mobile/.env` and `docs/private/notes.md` exist
@@ -212,23 +212,15 @@ In order of priority:
    Authentication → Providers → Email in Supabase, or confirm test users in SQL
    (`update auth.users set email_confirmed_at = now() where email = ...`). Then test sign-up
    from the app.
-3. **Deploy the API to Railway** (task 24b). Project `scentgraph-api`, service `api` already
-   exist (created 2026-10-14). From `apps/api`, with the Railway CLI logged in:
-   ```bash
-   railway link            # pick scentgraph-api → api, once per clone
-   railway variables --service api \
-     --set "ENVIRONMENT=production" \
-     --set "DATABASE_URL=$(grep ^DATABASE_URL= .env | cut -d= -f2-)" \
-     --set "SUPABASE_URL=$(grep ^SUPABASE_URL= .env | cut -d= -f2-)" \
-     --set "CORS_ORIGINS=" --skip-deploys
-   railway domain --service api   # prints the public URL
-   railway up --service api --detach
-   ```
-   `DATABASE_URL` must be the Supabase **session pooler** (port 5432, `postgresql+asyncpg://`
-   prefix — the direct host is IPv6-only and Railway has no IPv6 egress; the transaction pooler
-   on 6543 breaks asyncpg prepared statements). The local `.env` already holds that URL.
-   `GET /health` on the domain should return `{"status": "ok", "environment": "production"}`.
-   Then put the domain into `apps/mobile/eas.json` (preview/production `EXPO_PUBLIC_API_URL`).
+3. ~~**Deploy the API to Railway** (task 24b).~~ **Done 2026-12-09**: project `scentgraph-api`,
+   service `api`, variables `ENVIRONMENT=production`, `DATABASE_URL` (Supabase session pooler),
+   `SUPABASE_URL`, `SUPABASE_JWT_SECRET`, `CORS_ORIGINS=` set with `railway variables`, deployed
+   with `railway up --service api --detach`. Public URL
+   `https://api-production-f2bb0.up.railway.app` (`/health` → `{"status":"ok","environment":"production"}`;
+   `/v1/lists/featured`, `/v1/perfumes?q=`, `/v1/discover` answer; tokens signed with the dev secret are refused with 401).
+   Redeploy = the same `railway up` from `apps/api`. `eas.json` preview/production already point
+   `EXPO_PUBLIC_API_URL` at this domain. Railway has deprecated `railway.json` config-as-code in
+   favour of `.railway/railway.ts` (`railway config migrate`); the deploy still worked with it.
 4. ~~**Mobile dev/prod config** (task 24c).~~ Done: `eas.json` has development (simulator +
    dev client), preview and production profiles; the app is linked to EAS project
    `@uncemo/scentgraph`.
