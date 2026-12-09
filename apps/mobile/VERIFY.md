@@ -82,6 +82,10 @@ re-ranked liked → fine via "Too tough to call", one like on the first feed eve
 ### People search (`/users`)
 - ✅ Header "PEOPLE" with back, SearchField autofocus, "al" → alice row (UserRow), "e2e" → the three e2e accounts, empty copy.
 
+### mobile-polish (2026-12-09)
+- ✅ Change → PATCH sentiment session resume: perfume page "Change" opens `/rank?perfume_id=…&change=1`; the sheet shows "How was it?" with the current bucket marked (" · current"); picking a different bucket PATCHes `{sentiment}` and resumes the returned session (Acqua di Gio fine → liked: "Comparing with perfumes you liked", Pick 1 of ~1 vs Sauvage Elixir → Ranked #2 of 4, 8.5; Lists showed #2 · 8.5 green). Same bucket → PATCH 200 returns the row → result step "Ranked #2 of 4 · No change · perfumes you liked" + "Already in this bucket, so its rank and score stayed the same." Changed back (liked → fine, vs Sauvage → #3 of 4, 5.5); Lists back to the starting order. No console errors. Remove+add path deleted.
+- ✅ Avatar initials from display name: Profile tab shows "C" for Claude Tester (was "e" from the username); `name` passed in ProfilePage, FriendsBlock (friends + "You" row), profile edit sheet preview, onboarding illustration.
+
 ## Cross-cutting
 - ✅ Every list has a skeleton, an empty view and an error view with Retry (stop the API to check). Skeletons seen on Explore results and detail; error views ◻.
 - ◻ Haptics fire on rank picks, Rank it/Want, segment changes and chip taps (device only). Device only.

@@ -186,7 +186,17 @@ export default function PerfumeDetail() {
         <View style={styles.buttons}>
           {ranked ? (
             <>
-              <PillButton label="Change" icon="swap-horizontal-outline" size="lg" style={styles.flex} onPress={() => actions.rank(data)} accessibilityLabel="Change how you ranked this perfume" />
+              <PillButton
+                label="Change"
+                icon="swap-horizontal-outline"
+                size="lg"
+                style={styles.flex}
+                onPress={() => {
+                  haptic.tap();
+                  router.push({ pathname: '/rank', params: { perfume_id: data.id, name: data.name, change: '1' } });
+                }}
+                accessibilityLabel="Change how you ranked this perfume"
+              />
               <PillButton label={mine?.review ? 'Edit notes' : 'Add notes'} icon="create-outline" variant="outlined" size="lg" style={styles.flex} onPress={() => setReviewOpen(true)} />
             </>
           ) : (
@@ -240,7 +250,7 @@ export default function PerfumeDetail() {
             <Text style={styles.sectionTitle}>Notes from friends</Text>
             {friends && friends.count > 0 ? <Text style={styles.sectionMeta}>{plural(friends.count, 'friend')}</Text> : null}
           </View>
-          <FriendsBlock friends={friends} stats={data.stats} myReview={mine?.review} myScore={mine?.score} myUsername={me.data?.username} />
+          <FriendsBlock friends={friends} stats={data.stats} myReview={mine?.review} myScore={mine?.score} myUsername={me.data?.username} myName={me.data?.display_name} />
         </View>
 
         <View style={styles.bleed}>

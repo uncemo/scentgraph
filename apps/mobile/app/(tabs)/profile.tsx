@@ -194,7 +194,7 @@ export default function ProfileTab() {
 
       <Sheet visible={editing} onClose={() => setEditing(false)} title="Edit profile" tall footer={<PillButton label="Save changes" fullWidth size="lg" onPress={submitEdit} loading={saveMutation.isPending} />}>
         <View style={styles.avatarPreview}>
-          <Avatar username={editUsername || username || '?'} uri={avatarUrl.trim() || null} size={72} ring />
+          <Avatar username={editUsername || username || '?'} name={displayName.trim() || null} uri={avatarUrl.trim() || null} size={72} ring />
         </View>
         <View style={styles.form}>
           <Field label="Username" icon="at-outline" placeholder="Username" autoCapitalize="none" autoCorrect={false} value={editUsername} onChangeText={setEditUsername} hint="3–20 characters: lowercase letters, numbers, underscores." />

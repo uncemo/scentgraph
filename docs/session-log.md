@@ -644,3 +644,10 @@ toast link.
 - Save toast "View" → `/lists?tab=want` (was `/lists`); no other dead routes in screens-b files.
 - Foundation's FilterPill fix confirmed: × clears the filter, no nested-button error.
 - Harness data touched: Eau Sauvage saved then removed on `e2e_claude` (net zero; two feed events).
+
+## mobile-polish — 2026-12-09
+
+- **Rank "Change" resumes the PATCH session (task-board 44).** `perfume/[id].tsx` "Change" now pushes `/rank?perfume_id=…&name=…&change=1` directly (no more `replace=1` via `usePerfumeActions`). `rank.tsx` reads `change`; when the perfume is already ranked (`detail.me.status === 'tried'`) the sentiment pick calls `updateMyPerfume(id, { sentiment })` and feeds the result to `applyStep` — a `RankProgress` with `done=false` resumes its comparisons, `done=true` goes straight to the result step, and a plain `UserPerfume` (same bucket) shows the result step with a "No change" note (`phase.noChange`). The 409 branch of the non-change flow uses the same `applyChange`, so the remove+add fallback is gone (`removeMyPerfume` no longer imported there). Sentiment buttons are disabled in change mode until the perfume detail loads. Non-change flow otherwise untouched.
+- **Avatar initials from display name.** `name={display_name}` passed to every Avatar in ProfilePage, FriendsBlock (new `myName` prop for the "You" row, fed from `/me` on the perfume page), the profile edit sheet preview, and the onboarding feed illustration.
+- Verified in the web harness as `e2e_claude` (Acqua di Gio fine → liked → same bucket → fine; list back to the starting order), `npx tsc --noEmit` green. VERIFY.md updated under "v3 screens-a".
+- Not touched: `components/search/usePerfumeActions.ts` still sends `replace` (now ignored by the sheet) — harmless; another agent owns that area today.

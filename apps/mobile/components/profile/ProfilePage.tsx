@@ -71,7 +71,7 @@ export function ProfilePage({ profile, self, ranked, rankedLoading, rankedError,
       ListHeaderComponent={
         <View>
           <View style={styles.head}>
-            <Avatar username={profile.username} uri={profile.avatar_url} size={88} ring={self} />
+            <Avatar username={profile.username} name={profile.display_name} uri={profile.avatar_url} size={88} ring={self} />
             <Text style={styles.name} accessibilityRole="header">
               {name}
             </Text>

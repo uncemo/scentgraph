@@ -17,9 +17,10 @@ interface FriendsBlockProps {
   myReview?: string | null;
   myScore?: number | null;
   myUsername?: string | null;
+  myName?: string | null;
 }
 
-export function FriendsBlock({ friends, stats, myReview, myScore, myUsername }: FriendsBlockProps) {
+export function FriendsBlock({ friends, stats, myReview, myScore, myUsername, myName }: FriendsBlockProps) {
   const t = useTheme();
   const styles = useStyles();
   const router = useRouter();
@@ -47,7 +48,7 @@ export function FriendsBlock({ friends, stats, myReview, myScore, myUsername }: 
     <View style={styles.list}>
       {myReview && myUsername ? (
         <View style={styles.row}>
-          <Avatar username={myUsername} size={36} ring />
+          <Avatar username={myUsername} name={myName} size={36} ring />
           <View style={styles.flex}>
             <Text style={styles.name}>You</Text>
             <Text style={styles.review}>“{myReview}”</Text>
@@ -63,7 +64,7 @@ export function FriendsBlock({ friends, stats, myReview, myScore, myUsername }: 
           accessibilityLabel={`${f.display_name ?? f.username}, scored ${f.score.toFixed(1)}`}
           style={({ pressed }) => [styles.row, pressed && styles.pressed]}
         >
-          <Avatar username={f.username} uri={f.avatar_url} size={36} />
+          <Avatar username={f.username} name={f.display_name} uri={f.avatar_url} size={36} />
           <View style={styles.flex}>
             <Text style={styles.name} numberOfLines={1}>
               {f.display_name ?? f.username}

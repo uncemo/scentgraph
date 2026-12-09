@@ -1,15 +1,18 @@
 // Rank flow (Beli "Add → sentiment → compare"), presented as a modal. Open with
 //   router.push({ pathname: '/rank', params: { perfume_id } })        (`perfumeId` still accepted)
+//   … params: { perfume_id, change: '1' }  from the perfume page's "Change" on a ranked perfume.
 // 1. "How was it?" — pick a sentiment bucket (liked / fine / disliked).
 // 2. Pairwise comparisons inside that bucket, "Too tough to call" places it at the midpoint.
 // 3. Result: score ring, "Ranked #3 of 12", notes field, Done.
-// Already-tried perfumes: POST returns 409 → PATCH {sentiment} re-ranks (same sentiment → remove + add).
+// Changing a ranked perfume (`change=1`, or POST → 409): PATCH {sentiment} returns a RankProgress
+// (resume its comparisons, or done at once) — or the unchanged row when the bucket is the same,
+// which shows the result step with a "No change" note.
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Platform, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { addMyPerfume, answerRank, ApiError, errorMessage, getMyPerfumes, getPerfume, isRankStep, removeMyPerfume, updateMyPerfume } from '@/lib/api';
+import { addMyPerfume, answerRank, ApiError, errorMessage, getMyPerfumes, getPerfume, isRankStep, updateMyPerfume } from '@/lib/api';
 import { makeStyles, useTheme } from '@/lib/theme';
 import { webInputReset } from '@/constants/theme';
 import { haptic } from '@/lib/haptics';
@@ -23,13 +26,13 @@ import { SkeletonBlock } from '@/components/StateViews';
 import { useToast } from '@/components/Toast';
 import { SentimentButtons, sentimentColor } from '@/components/rank/SentimentButtons';
 import { CompareCard } from '@/components/rank/CompareCard';
-import type { Comparison, RankStep, Sentiment } from '@/types/api';
+import type { Comparison, RankStep, Sentiment, UserPerfume } from '@/types/api';
 
 type Phase =
   | { kind: 'sentiment' }
   | { kind: 'starting'; sentiment: Sentiment }
   | { kind: 'comparing'; sentiment: Sentiment; sessionId: string; pair: Comparison }
-  | { kind: 'done'; sentiment: Sentiment; rankPosition: number; score: number }
+  | { kind: 'done'; sentiment: Sentiment; rankPosition: number; score: number; noChange?: boolean }
   | { kind: 'error'; message: string; retry?: () => void };
 
 const bucketLabel: Record<Sentiment, string> = {
@@ -41,8 +44,9 @@ const bucketLabel: Record<Sentiment, string> = {
 const REVIEW_MAX = 600;
 
 export default function RankModal() {
-  const params = useLocalSearchParams<{ perfume_id?: string; perfumeId?: string; name?: string; perfumeName?: string }>();
+  const params = useLocalSearchParams<{ perfume_id?: string; perfumeId?: string; name?: string; perfumeName?: string; change?: string }>();
   const perfumeId = params.perfume_id ?? params.perfumeId ?? '';
+  const changeMode = params.change === '1';
   const t = useTheme();
   const styles = useStyles();
   const router = useRouter();
@@ -86,6 +90,7 @@ export default function RankModal() {
     }
   }
 
+  /** Starting state from a RankProgress (POST/PATCH result) or a later answer. */
   function applyStep(step: RankStep, sentiment: Sentiment, sessionId?: string) {
     const bucket = step.sentiment ?? sentiment;
     if (step.done) {
@@ -101,29 +106,46 @@ export default function RankModal() {
     }
   }
 
+  /** PATCH result: a RankProgress to resume, or the unchanged row when the bucket is the same. */
+  function applyChange(res: RankStep | UserPerfume, sentiment: Sentiment) {
+    if (isRankStep(res)) {
+      applyStep(res, sentiment);
+      return;
+    }
+    haptic.success();
+    setPhase({ kind: 'done', sentiment: res.sentiment ?? sentiment, rankPosition: res.rank_position ?? 0, score: res.score ?? 0, noChange: true });
+    pop.setValue(0);
+    Animated.spring(pop, { toValue: 1, useNativeDriver: true, ...t.motion.springSoft }).start();
+  }
+
   async function start(sentiment: Sentiment) {
     if (!perfumeId) return;
     setPhase({ kind: 'starting', sentiment });
     bucketSize(sentiment);
     try {
-      let step: RankStep;
       try {
-        step = await addMyPerfume({ perfume_id: perfumeId, status: 'tried', sentiment });
+        applyStep(await addMyPerfume({ perfume_id: perfumeId, status: 'tried', sentiment }), sentiment);
       } catch (e) {
-        // 409 = already ranked. Changing the sentiment re-ranks; the same sentiment needs a fresh insert.
+        // 409 = already ranked: change the sentiment instead (same bucket → "No change").
         if (!(e instanceof ApiError && e.status === 409)) throw e;
-        const res = await updateMyPerfume(perfumeId, { sentiment });
-        if (isRankStep(res)) {
-          step = res;
-        } else {
-          await removeMyPerfume(perfumeId);
-          step = await addMyPerfume({ perfume_id: perfumeId, status: 'tried', sentiment });
-        }
+        applyChange(await updateMyPerfume(perfumeId, { sentiment }), sentiment);
       }
-      applyStep(step, sentiment);
     } catch (e) {
       haptic.error();
       setPhase({ kind: 'error', message: errorMessage(e), retry: () => start(sentiment) });
+    }
+  }
+
+  /** "Change" on a ranked perfume: PATCH the sentiment and resume the session it returns. */
+  async function change(sentiment: Sentiment) {
+    if (!perfumeId) return;
+    setPhase({ kind: 'starting', sentiment });
+    bucketSize(sentiment);
+    try {
+      applyChange(await updateMyPerfume(perfumeId, { sentiment }), sentiment);
+    } catch (e) {
+      haptic.error();
+      setPhase({ kind: 'error', message: errorMessage(e), retry: () => change(sentiment) });
     }
   }
 
@@ -222,7 +244,7 @@ export default function RankModal() {
               How was it?
             </Text>
             <Text style={styles.hint}>{currentSentiment ? 'Pick again to change how it was and re-rank it.' : 'Your pick sets the score range; a few comparisons place it exactly.'}</Text>
-            <SentimentButtons onSelect={start} current={currentSentiment} />
+            <SentimentButtons onSelect={changeMode && currentSentiment ? change : start} current={currentSentiment} disabled={changeMode && detail.isPending} />
           </View>
         ) : null}
 
@@ -270,8 +292,9 @@ export default function RankModal() {
                 {totalTried != null && totalTried > 0 ? ` of ${totalTried}` : ''}
               </Text>
               <Text style={styles.resultMeta}>
-                {answered === 0 ? 'No comparisons needed' : `${answered} ${answered === 1 ? 'comparison' : 'comparisons'}`} · {bucketLabel[phase.sentiment].replace('Comparing with ', '')}
+                {phase.noChange ? 'No change' : answered === 0 ? 'No comparisons needed' : `${answered} ${answered === 1 ? 'comparison' : 'comparisons'}`} · {bucketLabel[phase.sentiment].replace('Comparing with ', '')}
               </Text>
+              {phase.noChange ? <Text style={styles.resultNote}>Already in this bucket, so its rank and score stayed the same.</Text> : null}
             </Animated.View>
 
             <View style={styles.notesBlock}>
@@ -412,6 +435,12 @@ const useStyles = makeStyles((t) => ({
     ...t.type.meta,
     color: t.colors.muted,
     textAlign: 'center',
+  },
+  resultNote: {
+    ...t.type.caption,
+    color: t.colors.muted,
+    textAlign: 'center',
+    paddingHorizontal: 24,
   },
   notesBlock: {
     gap: 8,

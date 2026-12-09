@@ -156,7 +156,7 @@ function IllustrationFriends() {
     <View style={styles.illuList}>
       {rows.map((r, i) => (
         <View key={r.user} style={[styles.illuFeedRow, i < rows.length - 1 && styles.illuDivider]}>
-          <Avatar username={r.user} size={36} />
+          <Avatar username={r.user} name={r.name} size={36} />
           <Text style={styles.illuSentence} numberOfLines={1}>
             <Text style={styles.illuStrong}>{r.name}</Text> ranked <Text style={styles.illuStrong}>{r.perfume}</Text>
           </Text>
