@@ -247,6 +247,7 @@ Supabase's `auth.users`):
 createdb scentgraph
 apps/api/scripts/local_db.sh --seed --catalogue           # migrations + seed + 57k-perfume import
 cd apps/api && DATABASE_URL=postgresql+asyncpg://localhost:5432/scentgraph .venv/bin/uvicorn app.main:app --reload
+# Two env files: `.env` = Supabase (default), `.env.local` = local Postgres mirror → `uvicorn ... --env-file .env.local`. Migrations for Supabase use the DSN in `.env`.
 .venv/bin/python scripts/dev_token.py --new --username you  # HS256 dev token (+ local user)
 .venv/bin/python scripts/bench_search.py --base http://localhost:8000 --detail
 createdb scentgraph_test && TEST_DATABASE_URL=postgresql+asyncpg://localhost:5432/scentgraph_test .venv/bin/pytest  # + Postgres-only tests

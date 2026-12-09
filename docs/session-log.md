@@ -10,9 +10,9 @@ Backend half of `docs/plan-2026-12-09b.md`. Tests: **60 on SQLite (+6 skipped), 
 
 **Shipped**
 - `supabase/migrations/0004_beli.sql` exactly as the contract, plus RLS on `feed_likes` (public
-  read, own insert/delete) to match the other tables. Applied locally (`local_db.sh`) and
-  verified complete on Supabase (ledger says the lead's run at 16:03 UTC applied it first; my
-  `psql -1` re-run rolled back harmlessly). `scentgraph_test` rebuilds from all four migrations.
+  read, own insert/delete) to match the other tables. Applied locally (`local_db.sh`);
+  **on Supabase it was applied by the lead** — see the correction below. `scentgraph_test`
+  rebuilds from all four migrations.
 - `app/services/ranking.py` rewritten: bucketed binary search (`lo`/`hi` are indexes *within*
   the sentiment bucket; `rank_sessions.sentiment` names the bucket), `bucket_start` = rows in
   higher buckets + 1, `compute_score(position_in_bucket, bucket_size, sentiment)`, `too_tough`,
@@ -57,7 +57,7 @@ Backend half of `docs/plan-2026-12-09b.md`. Tests: **60 on SQLite (+6 skipped), 
   with `items: []`.
 - `/me/recs` fallback when nothing ranked = Bayesian top-rated (same order as `/discover`).
 
-**Verified with curl against :8000 (Supabase catalogue), trimmed**
+**Verified with curl against :8000 (this run was against the LOCAL mirror, see correction), trimmed**
 ```
 POST /me/perfumes {Sauvage, tried, liked}            → {"done":true,"sentiment":"liked","rank_position":1,"score":10.0}
 POST /me/perfumes {Aventus, tried, liked}            → {"done":false,"sentiment":"liked","a":"Aventus","b":"Sauvage"}
@@ -80,13 +80,51 @@ GET  /lists/featured/nope                            → 404
 GET  /users/alice/stats                              → {"tried":3,"want":1,"followers":1,"top_accords":["citrus","woody","amber"],"top_houses":["Creed","Dior","Rabanne"],"comparisons":2}
 GET  /discover                                       → unchanged shape, 124 ms
 ```
-Test data removed afterwards (alice's rows, the throwaway `api_smoke` auth user). One
-pre-existing row — alice's `want` for Sauvage from the lead's 13:12 UTC smoke test — was swept
-up by my cleanup and re-inserted from its feed event (new row id, same perfume/timestamps).
+Test data removed afterwards (alice's rows, the throwaway `api_smoke` auth user) — all of it on
+the local mirror. One pre-existing local row (seed alice's `want` for Sauvage) was swept up and
+re-inserted from its feed event.
+
+**Correction (lead, then re-checked by api).** `apps/api/.env.local` points `DATABASE_URL` at the
+*local* Postgres; `.env` is Supabase. Everything above that says "Supabase" (the 0004 "ledger at
+16:03", the "verified complete" check, the smoke writes and the cleanup) happened on the local
+mirror — which is why the two sides always showed identical counts. Nothing was written to or
+deleted from Supabase by the api agent. The lead applied 0004 on Supabase by hand (`psql -1`
+over the pooler) and restarted :8000 with `--env-file .env`. Re-checked read-only on Supabase:
+0004 columns present, 12 tried rows all backfilled, 4 profiles (`e2e_alice` 6, `e2e_claude` 4,
+`e2e_bob` 2, `dorukyildiz` 1 — the `e2e_*` accounts are fine; the earlier "only alice exists" was
+the local mirror). README dev section got one line about the two env files; the misleading
+sentence is in `docs/plan-2026-12-09b.md` §Environment (lead's file).
+
+**Fixes after the lead's review (commit below)**
+- `app/errors.py` `CatchAllErrors`: pure-ASGI middleware added *before* CORSMiddleware so it
+  sits inside it; unhandled exceptions → `500 {"detail":"Internal server error"}` with CORS
+  headers, traceback logged under `app.errors` (connection errors still → 503). Test:
+  `test_unhandled_error_is_json_500_with_cors`.
+- `auth.get_current_profile_id`: valid JWT but no `profiles` row → `404 {"detail":"Profile not
+  found"}`. Router-level dependency on `/me/*` and `/rank/*`, and on `POST /feed/{id}/like` and
+  `POST /users/{id}/follow` (the FK writes). Test covers 10 endpoints + that public reads still
+  work for that token.
+- `/lists/featured`: caller-specific part batched into 2 queries for all lists instead of 2 per
+  list (warm call against Supabase 0.70 s → 0.16 s).
+- Tests now **62 passed, 6 skipped** on SQLite; **68** with Postgres.
+
+Read-only smoke on :8000 against **Supabase** (e2e_bob dev token; no writes):
+```
+GET /me/perfumes?status=tried     → Amyris Homme liked #1 10.0 · Another 13 fine #2 5.0 (v2 score kept until next change)
+GET /me/recs?limit=6              → Shalimar 80th Anniversary …, Shalimar Talisman Byzantin, … (0.96 s cold)
+GET /leaderboard?scope=everyone   → e2e_alice #1 6 · e2e_claude #2 4 · e2e_bob #3 2 · dorukyildiz #4 1; me {"rank":3,"tried_count":2}
+GET /feed?limit=3                 → ranked · e2e_bob · Amyris Homme · house "Maison Francis Kurkdjian" · score 10.0 · sentiment liked · likes 0
+GET /lists/featured               → 10 lists; trending tried_count 2; 1.7 s cold (10 lists computed), 0.16 s warm
+GET /lists/featured/trending      → Sauvage Elixir, Another 13 (me_status tried), Acqua di Gio, Sauvage …
+GET /perfumes/{Amyris} (bob)      → me {tried, liked, #1, 10.0}, friends {null, 0, []} (bob follows nobody); anonymous → me null
+GET /users/e2e_alice/stats        → tried 6, followers 1, top_accords aromatic/citrus/fresh spicy, comparisons 8
+GET /me/perfumes (token, no profile, Origin set) → 404 {"detail":"Profile not found"} + access-control-allow-origin: *
+```
 
 **Open**
-- Only one profile exists on Supabase (seed `alice`); the `e2e_*` accounts from
-  `docs/private/notes.md` are gone since the 0003 reset. Mobile verification needs them recreated.
+- Backfilled users keep their v2 scores (e.g. a lone `fine` perfume shows 5.0, not 6.9) until
+  their list next changes; `recompute_scores` then fixes the whole list. A one-off rescore on
+  Supabase is a lead decision (writes real data).
 - Recs rank by accord/note overlap first, popularity second; obscure clones can appear mid-list
   once overlap ties. Fine for v3; revisit with a popularity weight if it reads badly on device.
 - Dev API on :8000 was restarted (pid 25168, no `--reload`): restart again after code changes.
