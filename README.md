@@ -184,6 +184,42 @@ The seed catalogue is hand-written and tiny. The path to a full catalogue, in or
 - *Open Beauty Facts.* Open, but ODbL share-alike could force publishing our own database,
   including the comparison data that is the core asset.
 
+## API (v1)
+
+All routes live under `/v1` (the FastAPI docs are at `/docs`). Public unless marked **auth**.
+Full contract: `docs/plan-2026-12-09.md`.
+
+| Route | Returns |
+|---|---|
+| `GET /perfumes` | Page `{ items: Perfume[], total, next_offset }`. Query: `q` (fuzzy on `house name`, accents ignored), `house` (slug), `note`, `accord`, `gender`, `concentration`, `year_from`, `year_to`, `sort` = `relevance` (default with `q`) \| `popular` (default otherwise) \| `newest` \| `name`, `limit` ≤ 50, `offset` |
+| `GET /perfumes/{id}` | `PerfumeDetail`: list fields + `description`, `notes` {top,heart,base}, `stats` {tried_count, want_count, avg_score}, `similar` (≤ 8, other houses, by shared accords then notes), `me` {status, rank_position, score, review} when a token is sent |
+| `GET /houses?q&limit` | `[{ id, name, slug, perfume_count }]` by perfume_count desc |
+| `GET /houses/{slug}` | `{ house, perfumes: page }` — same paging/filter params as `/perfumes` |
+| `GET /notes?q&limit` | `[{ id, name, family, perfume_count }]` |
+| `GET /discover` | `{ trending, top_rated, new_releases, accords: [{accord, perfumes}] }`, ≤ 10 each, cached 5 min |
+| `GET /users?q&limit` **auth** | Profiles whose username / display name starts with `q`; without `q`, up to 10 suggestions (not followed yet, most followers first) |
+| `GET /me`, `PATCH /me` **auth** | Own profile |
+| `GET /me/stats` **auth** | `{ tried, want, followers, following, top_accords [{accord,count}], top_houses [{house,slug,count}], top_notes [{note,count}], comparisons }` |
+| `GET /me/perfumes?status=` **auth** | Own tried (ranked) or want list |
+| `POST /me/perfumes` **auth** | Add `{perfume_id, status}`; `tried` starts the pairwise rank flow (a want-list row is upgraded in place; already ranked → 409) |
+| `POST /rank/{session_id}/answer` **auth** | Answer one comparison |
+| `PATCH` / `DELETE /me/perfumes/{id}` **auth** | Review / remove |
+| `GET /users/{username}` … | Public profile, lists, followers/following, follow/unfollow |
+| `GET /feed` **auth** | Cursor-paged events from people you follow |
+
+`Perfume` list items carry `accords: string[]` (never null), `rating` (Fragrantica's 1–5 mean,
+as-is), `rating_count` (vote count, the popularity signal) and `house: {id, name, slug}`. When the database is unreachable every route
+answers `503 {"detail": "Database unavailable"}`.
+
+### Catalogue data
+
+`data/catalogue/*.jsonl` (57k perfumes, 3.9k houses, 1.7k notes, 503k note links; see
+`data/catalogue/README.md` for provenance) is loaded by `apps/api/scripts/import_catalogue.py`:
+COPY into temp tables, then one `INSERT … ON CONFLICT` per table keyed on
+`(house, lower(name))`, so the hand-written seed rows keep their ids. ~9 s locally; re-runs are
+no-ops; nothing a user references is ever deleted (`--prune` removes unreferenced catalogue rows
+that left the files). `houses.perfume_count` / `notes.perfume_count` are kept by triggers.
+
 ## Running locally
 
 **API** (`apps/api`):
@@ -194,6 +230,18 @@ python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 cp .env.example .env    # fill in DATABASE_URL and SUPABASE_URL
 .venv/bin/uvicorn app.main:app --reload    # http://127.0.0.1:8000, docs at /docs
 .venv/bin/pytest
+```
+
+Against a **local Postgres** instead of Supabase (needs `psql`; the local DB gets a shim for
+Supabase's `auth.users`):
+
+```bash
+createdb scentgraph
+apps/api/scripts/local_db.sh --seed --catalogue           # migrations + seed + 57k-perfume import
+cd apps/api && DATABASE_URL=postgresql+asyncpg://localhost:5432/scentgraph .venv/bin/uvicorn app.main:app --reload
+.venv/bin/python scripts/dev_token.py --new --username you  # HS256 dev token (+ local user)
+.venv/bin/python scripts/bench_search.py --base http://localhost:8000 --detail
+createdb scentgraph_test && TEST_DATABASE_URL=postgresql+asyncpg://localhost:5432/scentgraph_test .venv/bin/pytest  # + Postgres-only tests
 ```
 
 **Mobile** (`apps/mobile`):

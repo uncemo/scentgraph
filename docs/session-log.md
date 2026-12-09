@@ -3,6 +3,69 @@
 Short notes per working session. Newest first. Anything a future session needs to know that
 the code and git history don't already say.
 
+## 2026-12-09 — api
+
+Backend half of the v2 plan (`docs/plan-2026-12-09.md`), built and measured against local
+Postgres 17 (`postgresql://localhost:5432/scentgraph`) because Supabase is paused. Tests: 41 on
+SQLite (+4 skipped), 45 with `TEST_DATABASE_URL` (Postgres-only module `tests/test_postgres.py`).
+
+**Shipped (commits a8e3bd4 → 5b083f3)**
+- `scripts/local_db.sh` — `auth` schema shim (`auth.users`, `auth.uid()`), applies
+  `supabase/migrations/*.sql` in order with a `public.schema_migrations` ledger (re-runs skip),
+  `--seed`, `--catalogue`, `--reset` (local only). `scripts/dev_token.py` — HS256 dev tokens,
+  `--create --username` inserts `auth.users` (profile trigger fires), `--new` for a fresh user.
+- `supabase/migrations/0003_catalogue.sql` — the plan's columns and indexes, plus: `unaccent`
+  extension, unique `(house_id, lower(name))` (the upsert key), `perfumes_popular_idx`, and
+  statement-level triggers (transition tables) keeping `houses.perfume_count` /
+  `notes.perfume_count` exact; the plan's btree prefix index was dropped on purpose (see perf).
+- `scripts/import_catalogue.py` — COPY into temp tables + one `INSERT … ON CONFLICT` per
+  table. Full catalogue (57,255 perfumes, 3,889 houses, 1,666 notes, 502,999 links):
+  **9.3 s** first run, 6.0 s no-op re-run. 43 seed perfumes matched on `(house, lower(name))`
+  and kept their ids; the 7 unmatched seed rows (e.g. `No. 5`, `Chance`, `Shalimar`) remain
+  alongside the catalogue rows. Nothing a user references is ever deleted; `--prune` is opt-in.
+- Endpoints per contract plus the four follow-up decisions (user suggestions, want→tried
+  upgrade in place / 409 for already-tried, `accords` never null + slim nested `house`,
+  `top_houses[].slug`). `GET /perfumes.total` is always an exact count (window `count(*) over()`
+  on the filtered scan; a plain `count(*)` when unfiltered) — no saturation needed.
+- 503 `{detail: "Database unavailable"}` for connection failures (SQLAlchemy Operational/
+  InterfaceError, asyncpg connection errors, `OSError`/`gaierror`/timeouts), registered per
+  class so it runs inside CORS. Production refuses HS256 tokens signed with the dev secret.
+- `scripts/bench_search.py` — 50 varied queries × 3 rounds against port 8010.
+
+**Measurements (local M-series Mac, 57k rows, uvicorn on :8010)**
+- `/perfumes?q=` p50 7.8 ms, **p95 16.9 ms**, max 36.6 ms (`q=a`, 6.5k matches).
+- Filtered listings p95 19.2 ms; `/perfumes/{id}` (with `similar`) p50 21 ms, p95 39 ms.
+- `/discover` cold 80 ms, cached < 1 ms. Import 9.3 s.
+- Before tuning: search p95 was 125 ms and detail p95 230 ms. Causes and fixes: (1) the btree
+  on `search_name` made the planner choose a 130 ms index-only scan for long queries → index
+  removed, GIN trigram serves `LIKE 'prefix%'` in ~10 ms; (2) a separate `count(*)` query hit
+  the same plan → `total` now a window count on the main query; (3) the similar query's
+  `accords && … OR exists(shared note)` defeated the GIN index (39k candidates) → candidates
+  are `accords @> top-3` (relaxing to top-2/top-1/shared notes only until 8 rows are found).
+- `pg_trgm.word_similarity_threshold` is set to 0.5 per connection (`app/db.py`): the default
+  0.6 misses one-letter typos in short words (`savage` → `Sauvage` = 0.5). Measured no cost.
+
+**For the lead — applying to Supabase when it is resumed**
+1. Apply `supabase/migrations/0003_catalogue.sql` unchanged: SQL editor (paste whole file), or
+   `psql "<session pooler URL>" -v ON_ERROR_STOP=1 -1 -f supabase/migrations/0003_catalogue.sql`.
+   It backfills `search_name` and counts for the seed rows.
+2. Import: `cd apps/api && DATABASE_URL="<session pooler URL>" .venv/bin/python
+   scripts/import_catalogue.py` (session pooler, port 5432 — COPY and temp tables work there;
+   not the transaction pooler). Expect ~1 min over the network. Re-running is safe.
+3. Restart the API (`.env` already points at the pooler). Smoke: `/v1/perfumes?q=sauvage`,
+   `/v1/discover`, `/v1/houses/dior`.
+
+**Open issues / notes**
+- Catalogue licensing is unclear (see `data/catalogue/README.md`); `description` is editorial
+  text and `image_url` hotlinks fimgs.net. Review before public launch.
+- `top_rated` uses a Bayesian average (prior 4.0, weight 2000 votes) over `rating_count ≥ 500`;
+  Fragrantica quirks still surface (a 4.9/4.5k-vote "SpongeBob" sits at #1). Tune
+  `PRIOR_VOTES` in `routers/discover.py` if the mobile side wants a stricter list.
+- Re-ranking an already ranked perfume now requires `DELETE /me/perfumes/{id}` first (contract
+  decision 2); the mobile rank flow should handle the 409.
+- `ruff` is not in the venv, so nothing was linted beyond pytest + import checks.
+- A second uvicorn (port 8010, local Postgres) was left running for the mobile agent's use.
+
 ## 2026-12-09 — mobile
 
 Built against the v2 contract in `docs/plan-2026-12-09.md` while Supabase Auth was paused, so
