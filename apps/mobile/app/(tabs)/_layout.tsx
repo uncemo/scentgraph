@@ -39,9 +39,8 @@ export default function TabsLayout() {
       <Tabs.Screen name="search" options={{ title: 'Search', tabBarIcon: tabIcon('search', 'search-outline') }} />
       <Tabs.Screen name="leaderboard" options={{ title: 'Leaderboard', tabBarIcon: tabIcon('trophy', 'trophy-outline') }} />
       <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: tabIcon('person', 'person-outline') }} />
-      {/* Routable but not in the bar: "/" redirects to Feed; the v2 My Perfumes screen stays reachable until Lists replaces it. */}
+      {/* Routable but not in the bar: "/" redirects to Feed. */}
       <Tabs.Screen name="index" options={{ href: null }} />
-      <Tabs.Screen name="my-perfumes" options={{ href: null }} />
     </Tabs>
   );
 }

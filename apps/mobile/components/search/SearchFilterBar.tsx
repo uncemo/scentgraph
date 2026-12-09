@@ -2,7 +2,7 @@
 // then `House ⌄ · Gender ⌄ · Concentration ⌄ · Year ⌄ · Accord ⌄` outlined pills. Each pill opens a
 // quick picker sheet that applies on tap; active pills show the value and a × to clear.
 import { useEffect, useRef, useState } from 'react';
-import { FlatList, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, Text, TextInput, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { makeStyles, useTheme } from '@/lib/theme';
 import { getHouses } from '@/lib/api';
@@ -29,10 +29,6 @@ interface SearchFilterBarProps {
   resultCount?: number | null;
 }
 
-// On web a <button> may not contain a <button>, and FilterPill renders its clear × inside the pill; the
-// quick-picker sheets carry a "Clear" link there instead. Native keeps the inline ×.
-const INLINE_CLEAR = Platform.OS !== 'web';
-
 export function SearchFilterBar({ filters, onChange, hasQuery, resultCount }: SearchFilterBarProps) {
   const [picker, setPicker] = useState<Picker>(null);
   const [allOpen, setAllOpen] = useState(false);
@@ -50,7 +46,7 @@ export function SearchFilterBar({ filters, onChange, hasQuery, resultCount }: Se
           active={!!filters.house}
           chevron
           onPress={() => setPicker('house')}
-          onClear={INLINE_CLEAR ? () => onChange({ ...filters, house: null }) : undefined}
+          onClear={() => onChange({ ...filters, house: null })}
           accessibilityLabel={filters.house ? `House: ${filters.house.name}` : 'Filter by house'}
         />
         <FilterPill
@@ -58,7 +54,7 @@ export function SearchFilterBar({ filters, onChange, hasQuery, resultCount }: Se
           active={!!filters.gender}
           chevron
           onPress={() => setPicker('gender')}
-          onClear={INLINE_CLEAR ? () => onChange({ ...filters, gender: null }) : undefined}
+          onClear={() => onChange({ ...filters, gender: null })}
           accessibilityLabel={genderLabel ? `Gender: ${genderLabel}` : 'Filter by gender'}
         />
         <FilterPill
@@ -66,7 +62,7 @@ export function SearchFilterBar({ filters, onChange, hasQuery, resultCount }: Se
           active={!!filters.concentration}
           chevron
           onPress={() => setPicker('concentration')}
-          onClear={INLINE_CLEAR ? () => onChange({ ...filters, concentration: null }) : undefined}
+          onClear={() => onChange({ ...filters, concentration: null })}
           accessibilityLabel={filters.concentration ? `Concentration: ${filters.concentration}` : 'Filter by concentration'}
         />
         <FilterPill
@@ -74,7 +70,7 @@ export function SearchFilterBar({ filters, onChange, hasQuery, resultCount }: Se
           active={!!year}
           chevron
           onPress={() => setPicker('year')}
-          onClear={INLINE_CLEAR ? () => onChange({ ...filters, yearFrom: null, yearTo: null }) : undefined}
+          onClear={() => onChange({ ...filters, yearFrom: null, yearTo: null })}
           accessibilityLabel={year ? `Year: ${year}` : 'Filter by launch year'}
         />
         <FilterPill
@@ -82,10 +78,10 @@ export function SearchFilterBar({ filters, onChange, hasQuery, resultCount }: Se
           active={!!filters.accord}
           chevron
           onPress={() => setPicker('accord')}
-          onClear={INLINE_CLEAR ? () => onChange({ ...filters, accord: null }) : undefined}
+          onClear={() => onChange({ ...filters, accord: null })}
           accessibilityLabel={filters.accord ? `Accord: ${filters.accord}` : 'Filter by accord'}
         />
-        {filters.note ? <FilterPill label={`Note: ${filters.note}`} active onPress={() => setAllOpen(true)} onClear={INLINE_CLEAR ? () => onChange({ ...filters, note: null }) : undefined} /> : null}
+        {filters.note ? <FilterPill label={`Note: ${filters.note}`} active onPress={() => setAllOpen(true)} onClear={() => onChange({ ...filters, note: null })} /> : null}
         {count > 1 ? <FilterPill label="Clear all" icon="close" onPress={() => onChange({ ...EMPTY_FILTERS, sort: filters.sort })} /> : null}
       </FilterPills>
 

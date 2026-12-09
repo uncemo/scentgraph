@@ -47,30 +47,33 @@ export function FilterPill({ label, active, onPress, chevron, icon, onClear, acc
   const t = useTheme();
   const styles = useStyles();
   const fg = active ? t.colors.accent : t.colors.ink2;
+  const showClear = !!(active && onClear);
+  // The clear × is a sibling of the main Pressable, never nested: on web a <button> may not contain a <button>.
   return (
-    <Pressable
-      onPress={() => {
-        haptic.select();
-        onPress?.();
-      }}
-      disabled={!onPress}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ selected: !!active }}
-      style={({ pressed }) => [styles.pill, active && styles.pillActive, pressed && styles.pressed, style]}
-    >
-      {icon ? <Icon name={icon} size={16} color={fg} /> : null}
-      <Text style={[styles.label, { color: fg }, active && styles.labelActive]} numberOfLines={1}>
-        {label}
-      </Text>
-      {active && onClear ? (
-        <Pressable onPress={onClear} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Clear ${label}`}>
+    <View style={[styles.pill, active && styles.pillActive, showClear && styles.pillWithClear, style]}>
+      <Pressable
+        onPress={() => {
+          haptic.select();
+          onPress?.();
+        }}
+        disabled={!onPress}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel ?? label}
+        accessibilityState={{ selected: !!active }}
+        style={({ pressed }) => [styles.pillMain, pressed && styles.pressed]}
+      >
+        {icon ? <Icon name={icon} size={16} color={fg} /> : null}
+        <Text style={[styles.label, { color: fg }, active && styles.labelActive]} numberOfLines={1}>
+          {label}
+        </Text>
+        {!showClear && chevron ? <Icon name="chevron-down" size={14} color={fg} /> : null}
+      </Pressable>
+      {showClear ? (
+        <Pressable onPress={onClear} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Clear ${label}`} style={({ pressed }) => [styles.clear, pressed && styles.pressed]}>
           <Icon name="close-circle" size={16} color={fg} />
         </Pressable>
-      ) : chevron ? (
-        <Icon name="chevron-down" size={14} color={fg} />
       ) : null}
-    </Pressable>
+    </View>
   );
 }
 
@@ -118,13 +121,29 @@ const useStyles = makeStyles((t) => ({
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
     height: FILTER_PILL_HEIGHT,
-    paddingHorizontal: 13,
     borderRadius: t.radius.pill,
     borderWidth: 1,
     borderColor: t.colors.hairlineStrong,
     backgroundColor: t.colors.paper,
+    overflow: 'hidden',
+  },
+  pillMain: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: '100%',
+    paddingHorizontal: 13,
+  },
+  pillWithClear: {
+    paddingRight: 0,
+  },
+  clear: {
+    height: '100%',
+    paddingLeft: 2,
+    paddingRight: 10,
+    marginLeft: -6,
+    justifyContent: 'center',
   },
   pillActive: {
     borderColor: t.colors.accent,
@@ -132,7 +151,6 @@ const useStyles = makeStyles((t) => ({
   },
   iconPill: {
     width: 40,
-    paddingHorizontal: 0,
     justifyContent: 'center',
     borderColor: t.colors.accent,
     backgroundColor: t.colors.accentTint,

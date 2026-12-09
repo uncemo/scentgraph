@@ -26,8 +26,6 @@ export function AuthScreen({
   const insets = useSafeAreaInsets();
   return (
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={styles.blobA} pointerEvents="none" />
-      <View style={styles.blobB} pointerEvents="none" />
       <ScrollView
         contentContainerStyle={[styles.container, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}
         keyboardShouldPersistTaps="handled"
@@ -178,26 +176,7 @@ export function FormNotice({ message }: { message: string | null }) {
 }
 
 const useStyles = makeStyles((t) => ({
-  flex: { flex: 1, backgroundColor: t.colors.paper, overflow: 'hidden' },
-  blobA: {
-    position: 'absolute',
-    top: -120,
-    right: -100,
-    width: 320,
-    height: 320,
-    borderRadius: 160,
-    backgroundColor: t.colors.accentSoft,
-    opacity: 0.55,
-  },
-  blobB: {
-    position: 'absolute',
-    bottom: -160,
-    left: -120,
-    width: 300,
-    height: 300,
-    borderRadius: 150,
-    backgroundColor: t.colors.paperDeep,
-  },
+  flex: { flex: 1, backgroundColor: t.colors.paper },
   container: {
     flexGrow: 1,
     justifyContent: 'center',
