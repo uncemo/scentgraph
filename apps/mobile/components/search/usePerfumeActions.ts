@@ -99,11 +99,11 @@ export function usePerfumeActions() {
       haptic.tap();
       router.push({
         pathname: '/rank',
-        // `perfume_id` is the v3 contract; `perfumeId` keeps the v2 modal working until it is replaced.
-        params: { perfume_id: p.id, perfumeId: p.id, perfumeName: p.name, replace: triedIds.has(p.id) ? '1' : '0' },
+        // `perfume_id` + `name` are what app/rank.tsx reads.
+        params: { perfume_id: p.id, name: p.name },
       });
     },
-    [router, triedIds]
+    [router]
   );
 
   /** Toggle the want list: save when not listed, remove when already wanted. No-op for tried perfumes. */
