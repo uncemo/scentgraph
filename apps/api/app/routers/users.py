@@ -7,7 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth import get_current_user
 from app.db import get_db
 from app.models import Follow, Profile, UserPerfume
-from app.schemas.users import ProfileCounts, ProfileOut, PublicProfile, UserPerfumeOut
+from app.schemas.users import MyStats, ProfileCounts, ProfileOut, PublicProfile, UserPerfumeOut
+from app.services.stats import user_stats
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -112,6 +113,13 @@ async def get_user(
         top=[UserPerfumeOut.model_validate(row) for row in top],
         is_following=await db.get(Follow, (me, profile.id)) is not None,
     )
+
+
+@router.get("/{username}/stats", response_model=MyStats)
+async def public_stats(username: str, db: AsyncSession = Depends(get_db)):
+    """Same shape as GET /me/stats, for any profile."""
+    profile = await _profile_by_username(db, username)
+    return await user_stats(db, profile.id)
 
 
 @router.get("/{username}/perfumes", response_model=list[UserPerfumeOut])

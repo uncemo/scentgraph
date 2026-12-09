@@ -6,8 +6,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import get_optional_user
 from app.db import get_db
-from app.models import Perfume, PerfumeNote, UserPerfume
+from app.models import Follow, Perfume, PerfumeNote, Profile, UserPerfume
 from app.schemas.perfumes import (
+    FriendsBlock,
+    FriendScore,
     MyPerfumeStatus,
     NotesByPosition,
     PerfumeDetail,
@@ -79,9 +81,45 @@ async def _me(db: AsyncSession, perfume_id: UUID, user_id: UUID | None) -> MyPer
         return None
     return MyPerfumeStatus(
         status=row.status,
+        sentiment=row.sentiment,
         rank_position=row.rank_position,
         score=float(row.score) if row.score is not None else None,
         review=row.review,
+    )
+
+
+FRIENDS_TOP = 3
+
+
+async def _friends(db: AsyncSession, perfume_id: UUID, user_id: UUID | None) -> FriendsBlock:
+    """Scores from the people the caller follows (the caller's own score is not a friend's)."""
+    if user_id is None:
+        return FriendsBlock()
+    following = select(Follow.following_id).where(Follow.follower_id == user_id)
+    scored = (
+        select(UserPerfume.score, Profile)
+        .join(Profile, Profile.id == UserPerfume.user_id)
+        .where(
+            UserPerfume.perfume_id == perfume_id,
+            UserPerfume.status == "tried",
+            UserPerfume.score.is_not(None),
+            UserPerfume.user_id.in_(following),
+        )
+        .order_by(UserPerfume.score.desc(), Profile.username)
+    )
+    rows = (await db.execute(scored)).all()
+    if not rows:
+        return FriendsBlock()
+    scores = [float(score) for score, _ in rows]
+    return FriendsBlock(
+        avg_score=round(sum(scores) / len(scores), 1),
+        count=len(rows),
+        top=[
+            FriendScore(
+                username=p.username, display_name=p.display_name, avatar_url=p.avatar_url, score=float(s)
+            )
+            for s, p in rows[:FRIENDS_TOP]
+        ],
     )
 
 
@@ -104,4 +142,5 @@ async def get_perfume(
         stats=await _stats(db, perfume_id),
         similar=[PerfumeOut.model_validate(p) for p in await perfumes_by_ids(db, similar_ids)],
         me=await _me(db, perfume_id, user_id),
+        friends=await _friends(db, perfume_id, user_id),
     )

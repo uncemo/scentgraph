@@ -4,7 +4,7 @@ from fastapi.responses import JSONResponse
 
 from app.config import get_settings
 from app.db import CONNECTION_ERRORS, is_connection_error
-from app.routers import discover, feed, houses, me, notes, perfumes, rank, users
+from app.routers import discover, feed, houses, leaderboard, lists, me, notes, perfumes, rank, users
 
 settings = get_settings()
 
@@ -29,6 +29,8 @@ for router in (
     rank.router,
     users.router,
     feed.router,
+    leaderboard.router,
+    lists.router,
 ):
     app.include_router(router, prefix="/v1")
 

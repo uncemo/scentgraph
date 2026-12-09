@@ -1,4 +1,4 @@
-from tests.conftest import USER_ID
+from tests.conftest import OTHER_USER_ID, USER_ID
 
 from app.models import UserPerfume
 
@@ -104,7 +104,7 @@ async def test_sorts_and_paging(client, catalogue):
 
 async def test_detail(client, catalogue, db_session):
     perfume = catalogue["perfumes"][0]
-    db_session.add(UserPerfume(user_id=USER_ID, perfume_id=perfume.id, status="tried", rank_position=1, score=10.0, review="great"))
+    db_session.add(UserPerfume(user_id=USER_ID, perfume_id=perfume.id, status="tried", sentiment="liked", rank_position=1, score=10.0, review="great"))
     db_session.add(UserPerfume(user_id=catalogue["ete"].house_id, perfume_id=perfume.id, status="want"))
     await db_session.commit()
 
@@ -116,7 +116,8 @@ async def test_detail(client, catalogue, db_session):
     assert detail["notes"]["base"][0]["name"] == "musk"
     assert detail["stats"] == {"tried_count": 1, "want_count": 1, "avg_score": 10.0}
     assert detail["accords"] == ["woody", "amber"]
-    assert detail["me"] == {"status": "tried", "rank_position": 1, "score": 10.0, "review": "great"}
+    assert detail["me"] == {"status": "tried", "sentiment": "liked", "rank_position": 1, "score": 10.0, "review": "great"}
+    assert detail["friends"] == {"avg_score": None, "count": 0, "top": []}  # I follow nobody
 
     # similar: other houses only, shared accords (woody / amber) then shared notes
     similar = [p["name"] for p in detail["similar"]]
@@ -140,3 +141,46 @@ async def test_detail_anonymous_has_no_me(anon_client, catalogue):
 async def test_detail_404(client, seeded):
     resp = await client.get("/v1/perfumes/00000000-0000-0000-0000-000000000000")
     assert resp.status_code == 404
+
+
+async def test_detail_friends_block(client, seeded, db_session):
+    """friends = scores from people I follow (not mine, not strangers'), top 3 by score."""
+    import uuid
+
+    from app.models import Follow, Profile
+
+    perfume = seeded["perfumes"][0]
+    friends = [uuid.uuid4() for _ in range(4)]
+    stranger = uuid.uuid4()
+    db_session.add_all(
+        [Profile(id=f, username=f"f{i}", display_name=f"Friend {i}") for i, f in enumerate(friends)]
+        + [Profile(id=stranger, username="stranger")]
+    )
+    db_session.add_all([Follow(follower_id=USER_ID, following_id=f) for f in friends])
+    scores = [9.0, 7.0, 8.0]  # f3 follows me but has not tried it
+    db_session.add_all(
+        [
+            UserPerfume(user_id=f, perfume_id=perfume.id, status="tried", sentiment="liked", rank_position=1, score=s)
+            for f, s in zip(friends, scores)
+        ]
+        + [
+            UserPerfume(user_id=friends[3], perfume_id=perfume.id, status="want"),
+            UserPerfume(user_id=stranger, perfume_id=perfume.id, status="tried", sentiment="disliked", rank_position=1, score=1.0),
+            UserPerfume(user_id=USER_ID, perfume_id=perfume.id, status="tried", sentiment="liked", rank_position=1, score=10.0),
+        ]
+    )
+    await db_session.commit()
+
+    detail = (await client.get(f"/v1/perfumes/{perfume.id}")).json()
+    assert detail["friends"]["count"] == 3
+    assert detail["friends"]["avg_score"] == 8.0
+    assert [(t["username"], t["score"]) for t in detail["friends"]["top"]] == [("f0", 9.0), ("f2", 8.0), ("f1", 7.0)]
+    assert detail["friends"]["top"][0]["display_name"] == "Friend 0"
+
+
+async def test_detail_anonymous_friends_block_is_empty(anon_client, seeded, db_session):
+    perfume = seeded["perfumes"][0]
+    db_session.add(UserPerfume(user_id=OTHER_USER_ID, perfume_id=perfume.id, status="tried", sentiment="liked", rank_position=1, score=9.0))
+    await db_session.commit()
+    detail = (await anon_client.get(f"/v1/perfumes/{perfume.id}")).json()
+    assert detail["friends"] == {"avg_score": None, "count": 0, "top": []}

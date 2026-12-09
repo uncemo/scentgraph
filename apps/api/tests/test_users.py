@@ -90,3 +90,26 @@ async def test_user_suggestions_without_query(client, seeded, db_session):
         names = [p["username"] for p in resp.json()]
         assert names[0] == "popular"  # two followers
         assert set(names) == {"popular", "quiet"}  # not me, not friend
+
+
+async def test_public_stats_match_me_stats(client, catalogue, db_session):
+    p = catalogue["perfumes"]
+    db_session.add_all(
+        [
+            UserPerfume(user_id=OTHER_USER_ID, perfume_id=p[0].id, status="tried", sentiment="liked", rank_position=1, score=10),
+            UserPerfume(user_id=OTHER_USER_ID, perfume_id=p[1].id, status="tried", sentiment="liked", rank_position=2, score=8.5),
+            UserPerfume(user_id=OTHER_USER_ID, perfume_id=catalogue["nuit"].id, status="want"),
+        ]
+    )
+    await db_session.commit()
+
+    resp = await client.get("/v1/users/friend/stats")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert set(body) == {"tried", "want", "followers", "following", "top_accords", "top_houses", "top_notes", "comparisons"}
+    assert (body["tried"], body["want"], body["comparisons"]) == (2, 1, 0)
+    assert body["top_accords"][0] == {"accord": "woody", "house": None, "slug": None, "note": None, "count": 2}
+    assert body["top_houses"][0]["house"] == "Test House" and body["top_notes"][0]["note"] == "bergamot"
+
+    assert (await client.get("/v1/users/nobody/stats")).status_code == 404
+    assert (await client.get("/v1/me/stats")).json()["tried"] == 0  # mine, unchanged
