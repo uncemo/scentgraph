@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { makeStyles } from '@/lib/theme';
 import { Tappable } from '@/components/Tappable';
+import { Bottle } from '@/components/Bottle';
 import { haptic } from '@/lib/haptics';
 import type { FeaturedListSummary } from '@/types/api';
 
@@ -30,7 +31,13 @@ export function FeaturedListCard({ list, onPress, width = FEATURED_CARD_WIDTH }:
       accessibilityLabel={`${list.title}. ${progress}`}
     >
       <View style={[styles.tile, { width, height: width * 0.72 }]}>
-        {list.cover_image_url ? <Image source={{ uri: list.cover_image_url }} style={styles.image} contentFit="cover" transition={150} /> : null}
+        {list.cover_image_url ? (
+          <Image source={{ uri: list.cover_image_url }} style={styles.image} contentFit="cover" transition={150} />
+        ) : (
+          <View style={styles.bottle} pointerEvents="none">
+            <Bottle houseName={list.title} size={width * 0.3} />
+          </View>
+        )}
         <View style={styles.tint} />
         <View style={styles.wash} />
         <Text style={styles.title} numberOfLines={2}>
@@ -66,6 +73,16 @@ const useStyles = makeStyles((t) => ({
     left: 0,
     right: 0,
     bottom: 0,
+  },
+  bottle: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+    paddingTop: 10,
   },
   wash: {
     position: 'absolute',
