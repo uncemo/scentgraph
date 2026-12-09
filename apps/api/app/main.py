@@ -4,11 +4,15 @@ from fastapi.responses import JSONResponse
 
 from app.config import get_settings
 from app.db import CONNECTION_ERRORS, is_connection_error
+from app.errors import CatchAllErrors
 from app.routers import discover, feed, houses, leaderboard, lists, me, notes, perfumes, rank, users
 
 settings = get_settings()
 
 app = FastAPI(title="ScentGraph API", version="0.1.0")
+
+# Added first so it ends up *inside* CORSMiddleware: its 500/503 responses get CORS headers.
+app.add_middleware(CatchAllErrors)
 
 # Auth is a Bearer token, never a cookie, so credentialed CORS is not needed. Keeping it off
 # also lets a wildcard origin work in development (browsers reject "*" + credentials).

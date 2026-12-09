@@ -6,7 +6,10 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import PyJWKClient
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.config import get_settings
+from app.db import get_db
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -66,3 +69,18 @@ def get_optional_user(
     if credentials is None:
         return None
     return get_current_user(credentials)
+
+
+async def get_current_profile_id(
+    user_id: UUID = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+) -> UUID:
+    """get_current_user, plus a profiles row must exist.
+
+    A valid token for a user whose profile is missing (deleted, or the sign-up trigger did not
+    fire) would otherwise surface as a foreign-key violation on the first write.
+    """
+    from app.models import Profile  # noqa: PLC0415  (models import auth-free modules only)
+
+    if await db.get(Profile, user_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Profile not found")
+    return user_id

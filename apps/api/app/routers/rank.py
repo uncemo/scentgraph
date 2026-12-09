@@ -3,13 +3,13 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth import get_current_user
+from app.auth import get_current_profile_id, get_current_user
 from app.db import get_db
 from app.models import RankSession
 from app.schemas.rank import ComparisonPair, RankAnswer, RankProgress
 from app.services import ranking
 
-router = APIRouter(prefix="/rank", tags=["rank"])
+router = APIRouter(prefix="/rank", tags=["rank"], dependencies=[Depends(get_current_profile_id)])
 
 
 @router.post("/{session_id}/answer", response_model=RankProgress)

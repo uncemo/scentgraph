@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth import get_current_user
+from app.auth import get_current_profile_id, get_current_user
 from app.db import get_db
 from app.models import Follow, Profile, UserPerfume
 from app.schemas.users import MyStats, ProfileCounts, ProfileOut, PublicProfile, UserPerfumeOut
@@ -142,7 +142,7 @@ async def user_perfumes(
 @router.post("/{user_id}/follow", status_code=204)
 async def follow_user(
     user_id: UUID,
-    me: UUID = Depends(get_current_user),
+    me: UUID = Depends(get_current_profile_id),
     db: AsyncSession = Depends(get_db),
 ):
     if user_id == me:

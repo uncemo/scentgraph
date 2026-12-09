@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth import get_current_user
+from app.auth import get_current_profile_id, get_current_user
 from app.db import get_db
 from app.models import FeedEvent, Perfume, PerfumeNote, Profile, UserPerfume
 from app.schemas.perfumes import PerfumeOut, RecsOut
@@ -22,7 +22,7 @@ log = logging.getLogger(__name__)
 RECS_TASTE_SIZE = 10  # the user's best perfumes define their taste
 RECS_MAX = 50
 
-router = APIRouter(prefix="/me", tags=["me"])
+router = APIRouter(prefix="/me", tags=["me"], dependencies=[Depends(get_current_profile_id)])
 
 
 async def _get_profile(db: AsyncSession, user_id: UUID) -> Profile:

@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth import get_current_user
+from app.auth import get_current_profile_id, get_current_user
 from app.db import get_db
 from app.models import FeedEvent, FeedLike, Follow, UserPerfume
 from app.schemas.feed import FeedItem, FeedPage
@@ -121,7 +121,7 @@ async def get_feed(
 @router.post("/{event_id}/like", status_code=204)
 async def like_event(
     event_id: UUID,
-    user_id: UUID = Depends(get_current_user),
+    user_id: UUID = Depends(get_current_profile_id),
     db: AsyncSession = Depends(get_db),
 ):
     """Idempotent: liking twice is a 204 both times."""
