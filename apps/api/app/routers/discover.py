@@ -57,11 +57,13 @@ async def _most_ranked(db: AsyncSession, since, exclude: set, limit: int) -> lis
     """Perfumes most often marked tried (since `since`, or all time when None), most first."""
     stmt = (
         select(UserPerfume.perfume_id, func.count().label("n"))
-        .where(UserPerfume.status == "tried", UserPerfume.perfume_id.not_in(exclude or [None]))
+        .where(UserPerfume.status == "tried")
         .group_by(UserPerfume.perfume_id)
         .order_by(func.count().desc(), UserPerfume.perfume_id)
         .limit(limit)
     )
+    if exclude:  # NOT IN () is invalid and NOT IN (NULL) never matches, so only add it when needed
+        stmt = stmt.where(UserPerfume.perfume_id.not_in(exclude))
     if since is not None:
         stmt = stmt.where(UserPerfume.created_at >= since)
     return await perfumes_by_ids(db, [row[0] for row in await db.execute(stmt)])
@@ -100,10 +102,12 @@ async def _accord_sections(db: AsyncSession, exclude: set) -> list[AccordSection
     for accord, _count in top:
         stmt = (
             select(Perfume)
-            .where(dialect.has_accord(db, accord), Perfume.id.not_in(seen or [None]))
+            .where(dialect.has_accord(db, accord))
             .order_by(dialect.accord_is_dominant(db, accord).desc(), *popular_order())
             .limit(SECTION_SIZE)
         )
+        if seen:
+            stmt = stmt.where(Perfume.id.not_in(seen))
         rows = (await db.scalars(stmt)).all()
         seen |= {p.id for p in rows}
         sections.append(AccordSection(accord=accord, perfumes=_out(rows)))
