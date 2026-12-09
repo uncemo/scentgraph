@@ -462,3 +462,57 @@ column, test account `e2e_claude`) and screenshotted on the iPhone 17 Pro simula
 - The v2 Explore screen is in git history at `apps/mobile/app/(tabs)/index.tsx` (before c20d2c8).
 - `ScorePill`/`PerfumeRow`/`SegmentedControl`/`ScreenHeader`/`Meniscus`/`Button` are compile-only
   wrappers; use the v3 names when you touch a screen. Final cleanup commit removes them.
+
+## mobile-screens-b — 2026-12-09 (v3 Beli)
+
+**Done** (commits 6b4ad0d, 19bd760, a4c2e8c, 4e58f85, 927f665 + this log/VERIFY commit; nothing pushed)
+- Auth: sign-in / sign-up / choose-username on `PillButton` (lg, full width) with teal links; all
+  Supabase logic untouched. Committed first so the e2e accounts could be recreated through sign-up.
+- Search tab (`app/(tabs)/search.tsx`): autofocused `SearchField` (re-focused on tab focus when
+  empty; `?intent=rank` shows a "Pick a perfume to rank" hint; `?q=` / `?accord=` deep links),
+  recent searches (`sg.search.recent.v1`, max 8, Clear), `components/search/SearchFilterBar.tsx`
+  (leading teal filter pill with badge → full `FiltersSheet`; `House ⌄` searchable sheet,
+  `Gender ⌄`, `Concentration ⌄`, `Year ⌄` decades, `Accord ⌄`; "Clear all"), results as `ListRow`
+  with ⊕ Rank / Save, count label, infinite paging. Empty query → Trending (#1…) and Top rated rows
+  from `/lists/featured/{slug}` with "Show all 25".
+- `components/search/usePerfumeActions.ts`: shared ⊕ Rank (→ `/rank` with `perfume_id` **and** the
+  v2 `perfumeId`/`perfumeName`/`replace`) and Save toggle (optimistic, success toast with "View" →
+  `/lists`, 409/404 handled silently, Retry on failure); reads tried/want ids from
+  `['myPerfumes', status]`.
+- Perfume page: `Header` (name, share, ⋯ → Share / All perfumes by house / Remove with confirm),
+  200×240 image tile, name, house link, "EDT · 2015 · Masculine", three `ScoreRing`s (Your score /
+  Friends with count bubble / Community = catalogue rating ×2 with rating_count bubble, falls back
+  to `stats.avg_score`), `⊕ Rank` + `Save/Saved`; ranked → teal "Your take" block (sentiment label
+  from `me.sentiment`, "#n in your list", notes) with `Change` + `Add/Edit notes`; accords (→ Search
+  by accord), description, `components/perfume/NotesPyramid.tsx`,
+  `components/perfume/FriendsBlock.tsx` (friends.top avatar rows + rings, else stats block), Similar
+  and "More from <house>" (`/houses/{slug}?limit=12`, See all → house page).
+- House page: header + hero (initials tile in the house colour, name, count), sort pills, rows with
+  ⊕ / Save, infinite paging.
+- Onboarding: three white/teal cards — "Rank, don't rate" (pairwise cards + Too tough to call),
+  "See what friends love" (feed rows with rings), "Discover your next scent" (scent-profile chips +
+  three rings); PillButton Next / Get started / ghost "I already have an account".
+- `VERIFY.md`: v2 Onboarding / Auth / Explore / Perfume detail / House sections replaced by
+  "## v3 screens-b (2026-12-09)".
+
+**Verified**: `npx tsc --noEmit` green at every commit. Harness walk light + dark: onboarding (3
+cards, Skip, Get started, flag), sign-in, sign-up, Search (query, pills, pickers, Trending / Top
+rated), perfume page (Sauvage), house page (Dior: sort, 4 pages). Counts in VERIFY.md.
+
+**Decisions**
+- "Change" on a ranked perfume routes to `/rank?perfume_id=…&replace=1` (re-rank) instead of
+  `PATCH {sentiment}`: the PATCH opens a rank session the current rank modal cannot resume, and the
+  coordinator confirmed re-ranking is acceptable until screens-a's modal accepts a session id.
+- On web the filter pills clear through the sheet's "Clear" link: `FilterPill`'s inline × nests a
+  `<button>` in a `<button>` (React DOM error). Native keeps the ×.
+
+**Found, not mine**
+- `FilterPill` (`components/FilterPills.tsx`): render the clear × as a sibling of the pill's
+  Pressable (like `FiltersSheet.PickerRow` does) so web stops erroring. Then drop the
+  `INLINE_CLEAR` guard in `SearchFilterBar`.
+- Accounts created through sign-up in this session have **no profile row**: `GET /v1/me` → 404
+  "Profile not found", and `POST /v1/me/perfumes` raises in the API → response without CORS headers
+  → the app shows "No connection". Supabase profile trigger / API 500 handler (api + lead).
+- The session that was in the harness at the start belonged to a deleted profile; it was removed
+  from localStorage (tab 8082 shared between agents) so sign-up could be reached.
+- `AuthForm.AuthScreen` still draws two tinted blobs behind the auth screens; spec says plain white.

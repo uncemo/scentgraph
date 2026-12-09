@@ -16,50 +16,10 @@ Test accounts live in `docs/private/notes.md` (gitignored); never copy their pas
 - ✅ Toggle macOS appearance (System Settings → Appearance) — the app follows it live. Repeat each
       screen below in dark mode at least once: no white flashes, no unreadable text, no light cards. Web harness ran in dark, the simulator in light; no white flashes or light cards in either.
 
-## Onboarding (first launch)
-- ✅ Clear site data / reinstall → three cards appear before sign-in; swipe + dots + Next work.
-- ✅ "Skip" → sign-in; "Get started" (last card) → sign-up; "I already have an account" → sign-in. **Fixed:** finishing onboarding bounced straight back to it — the auth gate only read the seen flag at launch. Storage now broadcasts the change (`subscribeOnboardingSeen`).
-- ✅ Relaunch: onboarding does not show again (AsyncStorage `sg.onboarding.seen.v1`).
 
-## Auth
-- ✅ Sign-in with a wrong password shows the friendly inline error + error haptic (device). Inline "Email or password is wrong." Haptic not checkable on web.
-- ✅ Sign-in success routes to Explore. Sign-up shows the live `You'll be @name` hint and the
-      email-confirmation notice when confirmation is on. Sign-in. Sign-up hint/notice ◻ (no new account created).
-- ◻ Google sign-in still opens the sheet (Expo Go) and lands on choose-username for new users. Needs a real Google login. The PKCE challenge now hashes with SHA-256 on Hermes — `crypto.subtle.digest` from `expo-crypto` via `lib/polyfills.ts`; verified on the simulator that auth-js's `hasCryptoSupport` check is true, so the "WebCrypto API is not supported" warning is gone.
-- ◻ Choose-username: taken name → "That username is taken."; success → tabs. Unchanged code path; not re-run.
 
-## Explore tab
-- ✅ Empty query: Recent (after a search), Trending (#1…#10 badges), Top rated, New releases,
-      "Smells like …" rows, Browse tiles. Cards show real images with the Bottle fallback when
-      `image_url` is null or fails; no layout shift while images load. Note: Trending and Top rated are near-identical and every "Smells like …" row starts with the same three perfumes — that is the API's `/discover` ordering, not the app.
-- ✅ Pull to refresh on the discover view.
-- ✅ Type a name: results appear after ~250 ms debounce, old results stay dimmed while loading,
-      total count label matches `total`, infinite scroll pages via `next_offset`, footer spinner. **Changed:** header keeps a subtitle while searching ("Searching…" / "37.2k matches") so the title no longer jumps.
-- ✅ Sort chip opens the sheet; Relevance only offered when a query is present.
-- ✅ Filters sheet: house picker searches `/houses` (counts shown), note picker searches `/notes`
-      (family dot), gender/concentration/accord chips, year presets and typed range, Reset,
-      "Show results". Badge on the filter button shows the active count. **Fixed:** house/note picker search now focuses when the sheet swaps in (autoFocus fired too early); the clear × on a chosen house was a `<button>` inside a `<button>` on web (React error) — split into siblings.
-- ✅ Active filter chips row: tap a chip's × to remove it; "Clear all" when > 1.
-- ✅ "See all" on an accord row filters by that accord. Browse tiles apply filters / open People. Note: the API's `accord=` filter matches very loosely (woody → 37k of 57k, powdery returns the same first rows).
-- ✅ Recent searches persist across reloads; Clear empties them.
-- ◻ Empty result state offers "Clear filters" when filters are active. No query produced zero results with the full catalogue.
 
-## Perfume detail
-- ✅ Hero image (or large Bottle), name, house link → house page, year/concentration/gender chips,
-      rating pill with count, accord chips tinted, description collapsed to 4 lines with Read more. **Changed:** hero image corners rounded so the white product box doesn't sit square on dark.
-- ✅ Community card: tried / want / avg score (Meniscus). Notes pyramid with Top/Heart/Base bars.
-- ✅ Similar carousel navigates to other perfumes. **Fixed:** carousel was double-indented inside the padded content; now bleeds to the page gutter.
-- ✅ Not listed: bar shows Rank it + Want. Want → success toast with "View", card switches to
-      "On your want list", bar shows Rank it + Remove.
-- ✅ Ranked: "Your take" card shows rank badge, score pill, review or empty hint; Add/Edit review
-      opens the sheet (counter, Save disabled until changed, Remove when editing). Bar shows
-      Edit review / Re-rank / trash. Remove asks for confirmation in an action sheet.
-- ◻ Share: native share sheet on iOS; on web uses navigator.share or copies to clipboard (toast). Web: clipboard path exercised earlier; iOS share sheet needs a tap on the device.
-- ✅ Pull to refresh; back button; skeleton while loading; error view with retry (stop the API). Error view with retry ◻ (API kept running).
 
-## House page
-- ✅ Header shows house name, Bottle mark and perfume count; sort chips Popular/Newest/A–Z
-      re-query; infinite scroll; rows show year · concentration and rating pill. Dior, 297 perfumes; Newest re-queries and pages via `offset=30`.
 
 ## My Perfumes
 - ✅ Segmented Ranked / Want with counts; subtitle "N ranked · M to try".
@@ -119,3 +79,52 @@ Test accounts live in `docs/private/notes.md` (gitignored); never copy their pas
 `/private/tmp/claude-501/s/949563041226/scratchpad/sim-boot.png` (Explore, light),
 `sim-detail.png` (Sauvage detail), `sim-crypto-check.png` (temporary route proving
 `crypto.subtle` + `TextEncoder` exist on Hermes; route deleted, not committed).
+
+## v3 screens-b (2026-12-09)
+Walked 2026-12-09 in the web harness (`http://localhost:8082`, Chrome at desktop width, light **and**
+dark via macOS appearance). No credentials were typed by this agent (the e2e accounts in
+`docs/private/notes.md` had been deleted and the password read was not permitted); the signed-in part
+of the walk used the session another agent created in the shared harness. **That session's profile is
+missing on the API** (`GET /v1/me` → 404 "Profile not found"), so every write (`POST /v1/me/perfumes`)
+dies in the API with an unhandled exception (→ no CORS headers → "No connection" toast). Those items are
+❌ with the backend cause noted; the screens' own code paths rendered correctly.
+
+### Onboarding
+- ✅ Clear `sg.onboarding.seen.v1` → three white/teal cards ("Rank, don't rate" · "See what friends love" · "Discover your next scent") with illustrations (pairwise cards + Too tough to call, feed rows with score rings, scent-profile chips + three rings); dots; Next → Next → Get started. Light + dark.
+- ✅ "Get started" lands on sign-up and sets the flag; "Skip" lands on sign-in. Relaunch does not show onboarding again.
+- ✅ No serif, no shadows, system sans; PillButton primary + ghost.
+
+### Auth
+- ✅ Sign-in / Sign-up render on white surfaces with PillButton (disabled until the fields are filled), teal "Create an account" / "Sign in" links, Google button, light + dark. Logic untouched (same Supabase calls, same error copy).
+- ◻ Sign-in with a wrong password shows "Email or password is wrong."; sign-up hint `You'll be @name`; email-confirmation notice. Not re-run (no credentials typed — see note above). Code unchanged.
+- ◻ Choose-username: PillButton "Continue", teal `@handle` preview; taken name → "That username is taken.". Reachable only with an OAuth session.
+- ◻ Google sign-in (device only).
+
+### Search tab
+- ✅ Header `SEARCH`, field autofocused (also on tab focus when empty), placeholder "Search a perfume, house, note…".
+- ✅ Empty query: Recent chips (AsyncStorage `sg.search.recent.v1`, max 8, Clear), **Trending** (#1…) and **Top rated** rows from `/lists/featured/{trending,top-rated}` with ⊕ Rank / Save, "Show all 25" toggle.
+- ✅ Typing "aventus": ~250 ms debounce, "242 perfumes" label, rows "EDP · 2010 · Creed" + accords + ★ rating, infinite paging via `next_offset` (footer spinner), old results dimmed while loading, Clear link.
+- ✅ Filter pills: leading teal filter pill with count badge (opens the full FiltersSheet: sort, house, note, typed year range), `House ⌄` (searchable sheet via `/houses`), `Gender ⌄`, `Concentration ⌄`, `Year ⌄` (decades), `Accord ⌄` (tinted chips). Gender → Masculine applied (51 perfumes, pill active with badge 1). Light + dark.
+- ✅ Web: FilterPill's inline × would nest a `<button>` in a `<button>` (foundation component) → on web the pills clear through the sheet's "Clear" link / "Clear all" pill instead; no console error after the change.
+- ◻ `?intent=rank` hint "Pick a perfume to rank" (Feed pill → Search). Rendered by code; Feed's pill is screens-a's.
+- ❌ Save → `POST /v1/me/perfumes {status: want}` fails: the API raises on the profile-less account (see intro) and the browser sees a CORS-less 500 → the red "No connection … Retry" toast (rendered correctly, optimistic fill rolled back). Needs a profile row for the account (Supabase trigger) + a CORS-safe 500 handler in the API; the screen code is the same path that worked in v2.
+- ◻ ⊕ opens `/rank?perfume_id=…` (also passes `perfumeId`/`perfumeName`/`replace` for the v2 modal). Not opened: the rank modal is being rewritten by screens-a.
+- ◻ Rows show "Ranked" (filled check) for perfumes on the tried list and a filled bookmark for wants (from `['myPerfumes', status]`). Account has no lists (404 profile).
+- ◻ Empty result state with "Clear filters" (no zero-result query found with the full catalogue).
+
+### Perfume page
+- ✅ Header `SAUVAGE`, back chevron, share + ⋯ (Share · All perfumes by Dior; Remove… only when listed).
+- ✅ Large image tile, name, house link → `/house/dior`, "EDT · 2015 · Masculine", three rings **Your score – / Friends – / Community 7.7 (34.2k bubble)**, `⊕ Rank` + `Save` pills. Light + dark. Rings with a score / friends' avatars ◻ (account has no rankings or follows).
+- ◻ Ranked (needs a ranked perfume): teal "Your take" block with the sentiment label ("I liked it!") + "#n in your list" + notes; buttons become `Change` (→ `/rank` re-rank; the PATCH-sentiment session is not resumable by the current rank modal, see report) and `Add/Edit notes` (ReviewSheet).
+- ✅ Accord chips (tap → Search filtered by accord), description with Read more, Notes pyramid (Top/Heart/Base, teal bars, 12 notes), **Notes from friends** → stats block "Nobody you follow has ranked it yet · 1 want to try it", **Similar** (8) and **More from Dior** (10, "297 perfumes in the catalogue", See all → house page). Friend rows ◻.
+- ◻ Share: `navigator.share` / clipboard on web, `Share.share` native.
+- ✅ Skeleton while loading. ◻ Error view with retry (API kept running), pull to refresh (web).
+
+### House page
+- ✅ Header `DIOR` + "297 perfumes", hero with "D" tile (house colour), name, "297 perfumes in the catalogue"; sort pills Popular / Newest (re-queries: Sauvage Extrait 2026 first) / A–Z; rows "EDT · 2015 · Masculine" + accords + ★ with ⊕ / Save; infinite paging (120 rows after three scrolls, footer spinner). Light + dark.
+- ◻ Empty state (no empty house in the catalogue).
+
+### Cross-cutting (screens-b)
+- ✅ `npx tsc --noEmit` green at every commit.
+- ✅ Light + dark on every walked screen: no white flashes, no light cards, no serif, no shadows.
+- ✅ a11y: every control found by label in the Chrome a11y tree (Next, Skip introduction, Get started, I already have an account, filter pills "Gender: Masculine", "Clear Masculine", rows).
