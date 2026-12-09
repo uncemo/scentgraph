@@ -6,6 +6,8 @@ import { makeStyles, useTheme } from '@/lib/theme';
 
 interface AvatarProps {
   username: string;
+  /** Display name; its first letter is the fallback initial (username otherwise). */
+  name?: string | null;
   uri?: string | null;
   size?: number;
   /** Teal ring, for the signed-in user's own profile / pinned leaderboard row. */
@@ -13,7 +15,7 @@ interface AvatarProps {
 }
 
 /** Circular avatar: the user's image if they have one, otherwise an initial on a tint derived from the username. */
-export function Avatar({ username, uri, size = 44, ring = false }: AvatarProps) {
+export function Avatar({ username, name, uri, size = 44, ring = false }: AvatarProps) {
   const t = useTheme();
   const styles = useStyles();
   const [failed, setFailed] = useState(false);
@@ -26,7 +28,7 @@ export function Avatar({ username, uri, size = 44, ring = false }: AvatarProps) 
       contentFit="cover"
       transition={150}
       onError={() => setFailed(true)}
-      accessibilityLabel={`${username}'s avatar`}
+      accessibilityLabel={`${name || username}'s avatar`}
     />
   ) : (
     <View
@@ -34,9 +36,9 @@ export function Avatar({ username, uri, size = 44, ring = false }: AvatarProps) 
         styles.fallback,
         { width: size, height: size, borderRadius: size / 2, backgroundColor: t.isDark ? alpha(tint, 0.3) : lighten(tint, 0.78) },
       ]}
-      accessibilityLabel={`${username}'s avatar`}
+      accessibilityLabel={`${name || username}'s avatar`}
     >
-      <Text style={[styles.initial, { fontSize: size * 0.42, color: t.isDark ? lighten(tint, 0.4) : tint }]}>{username[0]?.toUpperCase() ?? '?'}</Text>
+      <Text style={[styles.initial, { fontSize: size * 0.42, color: t.isDark ? lighten(tint, 0.4) : tint }]}>{(name?.trim() || username)[0]?.toUpperCase() ?? '?'}</Text>
     </View>
   );
   if (!ring) return inner;

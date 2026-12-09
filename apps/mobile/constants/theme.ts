@@ -5,9 +5,7 @@
 // Components never import `colors` directly: they call `useTheme()` (lib/theme.tsx) and read
 // `theme.colors`, so every screen follows the system colour scheme.
 //
-// Compatibility: the v2 names (`amber*`, `paper*`, `fonts.serif*`, `type.serifBody`) are kept as
-// aliases so screens still compile while they are being rewritten. New code should use the
-// `accent*` names and `type.*` without the serif entries.
+// Fonts: system sans everywhere (SF Pro / Roboto / UA stack); no `fontFamily` is ever set.
 
 import { Platform, type TextStyle, type ViewStyle } from 'react-native';
 
@@ -40,12 +38,6 @@ export const light = {
   /** Text/icon colour on an accent fill. */
   onAccent: '#FFFFFF',
 
-  // v2 aliases (= accent). Remove once no screen reads them.
-  amber: TEAL,
-  amberDeep: TEAL_DEEP,
-  amberSoft: '#D6E7E7',
-  amberTint: 'rgba(11,91,91,0.10)',
-  onAmber: '#FFFFFF',
 
   /** Text/icon colour on an ink fill (toasts, selected chips). */
   onInk: '#FFFFFF',
@@ -94,11 +86,6 @@ export const dark: Palette = {
   accentTint: 'rgba(58,175,175,0.16)',
   onAccent: '#07201F',
 
-  amber: TEAL_DARK,
-  amberDeep: TEAL_DARK_DEEP,
-  amberSoft: '#143838',
-  amberTint: 'rgba(58,175,175,0.16)',
-  onAmber: '#07201F',
 
   onInk: '#0F1413',
   danger: '#E06565',
@@ -145,18 +132,6 @@ export const sentimentLabel: Record<Sentiment, string> = {
   liked: 'I liked it!',
   fine: 'It was fine',
   disliked: "I didn't like it",
-};
-
-/**
- * Font families. System sans everywhere (SF Pro on iOS, Roboto on Android, the UA stack on web),
- * so every entry is `undefined` = "platform default". The serif names survive only so v2 screens
- * compile; `fontFamily: undefined` is a no-op in a style object.
- */
-export const fonts: { sans: string | undefined; serif: string | undefined; serifBold: string | undefined; serifLight: string | undefined } = {
-  sans: undefined,
-  serif: undefined,
-  serifBold: undefined,
-  serifLight: undefined,
 };
 
 export const radius = {
@@ -207,7 +182,7 @@ export const touch = { min: 44 };
  * - tab: 15 px text-tab labels
  */
 export const type: Record<
-  'display' | 'h1' | 'h2' | 'h3' | 'title' | 'body' | 'bodyStrong' | 'bodySm' | 'meta' | 'caption' | 'eyebrow' | 'screenTitle' | 'tab' | 'serifBody',
+  'display' | 'h1' | 'h2' | 'h3' | 'title' | 'body' | 'bodyStrong' | 'bodySm' | 'meta' | 'caption' | 'eyebrow' | 'screenTitle' | 'tab',
   TextStyle
 > = {
   display: { fontSize: 28, lineHeight: 34, fontWeight: '700', letterSpacing: -0.4 },
@@ -223,8 +198,6 @@ export const type: Record<
   eyebrow: { fontSize: 12, lineHeight: 16, fontWeight: '600', letterSpacing: 1, textTransform: 'uppercase' },
   screenTitle: { fontSize: 13, lineHeight: 18, fontWeight: '600', letterSpacing: 1, textTransform: 'uppercase' },
   tab: { fontSize: 15, lineHeight: 20, fontWeight: '500' },
-  /** v2 alias; same as body at 16. */
-  serifBody: { fontSize: 16, lineHeight: 24 },
 };
 
 export interface Shadows {

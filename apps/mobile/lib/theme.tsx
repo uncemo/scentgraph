@@ -4,7 +4,6 @@
 import { createContext, ReactNode, useContext, useMemo } from 'react';
 import { StyleSheet, useColorScheme } from 'react-native';
 import {
-  fonts,
   motion,
   palettes,
   radius,
@@ -24,7 +23,6 @@ export interface Theme {
   scheme: Scheme;
   isDark: boolean;
   colors: Palette;
-  fonts: typeof fonts;
   radius: typeof radius;
   spacing: typeof spacing;
   motion: typeof motion;
@@ -43,7 +41,6 @@ export function buildTheme(scheme: Scheme): Theme {
     scheme,
     isDark: scheme === 'dark',
     colors,
-    fonts,
     radius,
     spacing,
     motion,

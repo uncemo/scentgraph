@@ -45,7 +45,7 @@ export function UserRow({ user, trailing, onPress, rank, meta, highlight, divide
           #{rank}
         </Text>
       ) : null}
-      <Avatar username={user.username} uri={user.avatar_url} size={40} ring={highlight} />
+      <Avatar username={user.username} name={user.display_name} uri={user.avatar_url} size={40} ring={highlight} />
       <View style={styles.info}>
         <Text style={styles.name} numberOfLines={1}>
           {name}

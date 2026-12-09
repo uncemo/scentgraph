@@ -3,7 +3,8 @@ import { Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { makeStyles } from '@/lib/theme';
 import { PerfumeImage } from '@/components/PerfumeImage';
-import { RatingPill, ScorePill } from '@/components/Chip';
+import { RatingPill } from '@/components/Chip';
+import { ScoreRing } from '@/components/ScoreRing';
 import { Tappable } from '@/components/Tappable';
 import { haptic } from '@/lib/haptics';
 import type { Perfume } from '@/types/api';
@@ -43,7 +44,7 @@ export function PerfumeCard({ perfume, score, rank, width = PERFUME_CARD_WIDTH, 
           </View>
         ) : null}
         <View style={styles.pill}>
-          {score != null ? <ScorePill score={score} size="sm" /> : <RatingPill rating={perfume.rating} size="sm" />}
+          {score != null ? <ScoreRing score={score} size="s" /> : <RatingPill rating={perfume.rating} size="sm" />}
         </View>
       </View>
       <Text style={styles.house} numberOfLines={1}>

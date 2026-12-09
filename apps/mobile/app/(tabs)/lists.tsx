@@ -144,7 +144,7 @@ export default function ListsScreen() {
         Showing {visibleCount} of {count}
       </Text>
     ) : null,
-    ListEmptyComponent: filtered ? <EmptyState compact style={styles.emptyFix} icon="funnel-outline" title="Nothing matches these filters" actionLabel="Clear filters" onAction={() => setFilters((s) => ({ ...s, [tab]: { ...defaultFilters, sort: sortsFor[tab][0] } }))} /> : null,
+    ListEmptyComponent: filtered ? <EmptyState compact icon="funnel-outline" title="Nothing matches these filters" actionLabel="Clear filters" onAction={() => setFilters((s) => ({ ...s, [tab]: { ...defaultFilters, sort: sortsFor[tab][0] } }))} /> : null,
   };
 
   return (
@@ -230,10 +230,6 @@ const useStyles = makeStyles((t) => ({
   },
   listContent: {
     paddingBottom: 24,
-  },
-  // EmptyState `compact` → flex: 0 → RN-web flex-basis 0: the box collapses to its padding without this.
-  emptyFix: {
-    flexBasis: 'auto',
   },
   filterNote: {
     ...t.type.caption,

@@ -3,7 +3,6 @@
 One line per component. All read tokens from `useTheme()` (`t.colors`, `t.type`, `t.spacing`, `t.radius`, `t.scoreColor(score)`).
 Tokens: `t.colors.accent / accentDeep / accentTint / accentSoft / onAccent`, `scoreHigh / scoreMid / scoreLow`, `heart`, `paper / paperDeep / card`, `ink / ink2 / muted`, `hairline / hairlineStrong`, `danger / success`.
 Type: `t.type.screenTitle` (13 upper, tracking 1), `h2` (22 bold), `title` (17 bold), `body` (15), `bodyStrong`, `meta` (13), `caption` (12), `tab` (15), `eyebrow`. No serif; `fontFamily` is never set.
-`v2` = kept only so old screens compile; prefer the v3 component named next to it.
 
 ## Core (v3)
 
@@ -19,8 +18,8 @@ Type: `t.type.screenTitle` (13 upper, tracking 1), `h2` (22 bold), `title` (17 b
 - **Header** `{ title, subtitle?, left?, right?, onBack?: (() => void)|true, children?, border? (true), noInset?, large? }` — white, centred 13 px uppercase title, 44 px row + safe-area; children render under full-width. **HeaderButton** `{ icon, onPress, accessibilityLabel, color?, disabled? }` 44 pt icon action for the slots. `HEADER_ROW_HEIGHT = 44`.
 - **SearchField** `{ value, onChangeText, onClear?, compact?, onPress?, ...TextInputProps }` — grey fill, radius 12, teal border on focus; with `onPress` it renders a non-editable lookalike (Feed → Search). forwardRef to TextInput.
 - **Sheet** `{ visible, onClose, title?, subtitle?, headerRight?, footer?, tall?, flat?, hideClose?, children }` bottom sheet (works on web). **ActionSheet** `{ visible, onClose, title?, subtitle?, actions: {label, icon?, destructive?, onPress}[] }`.
-- **Chip** `{ label, family?: string|null (olfactive tint), icon?, trailingIcon?, selected? (teal fill), onPress?, size?: 'sm'|'md', outlined?, style? }` — accords, notes, scent-profile items. **RatingPill** `{ rating (0–5), count?, size?, onDark? }`. **ScorePill** (v2 → ScoreRing). `formatCount` re-exported (lives in `lib/format`).
-- **Avatar** `{ username, uri?, size? (44), ring? (teal) }` — image or initial on a username-derived tint.
+- **Chip** `{ label, family?: string|null (olfactive tint), icon?, trailingIcon?, selected? (teal fill), onPress?, size?: 'sm'|'md', outlined?, style? }` — accords, notes, scent-profile items. **RatingPill** `{ rating (0–5), count?, size?, onDark? }`. `formatCount` re-exported (lives in `lib/format`).
+- **Avatar** `{ username, name?, uri?, size? (44), ring? (teal) }` — image, or the display name's initial (username fallback) on a username-derived tint.
 - **PerfumeImage** `{ perfume: Pick<Perfume,'image_url'|'house'|'name'>, size, height?, tile?, style? }` — remote image with Bottle fallback; `tile` = grey rounded box.
 - **EmptyState** `{ icon?, title, body?, actionLabel?, onAction?, action?: ReactNode, compact?, tone?: 'accent'|'danger', style? }` — teal-tinted icon circle, one teal pill action.
 - **StateViews**: `LoadingView`, `ErrorView { message?, error?, onRetry?, compact? }`, `ListFooterLoading { visible }`, `SkeletonBlock { width, height, radius?, style? }`, `ListSkeleton { rows?, withRank?, withRing? }` (mirrors ListRow), `UserListSkeleton { rows? }`, `FeedSkeleton { cards? }`, `DetailSkeleton`, `ProfileSkeleton`, `EmptyView` (v2 → EmptyState, `hint` = body).
@@ -36,15 +35,10 @@ Type: `t.type.screenTitle` (13 upper, tracking 1), `h2` (22 bold), `title` (17 b
 - **NotePill** `{ label, family?, onPress? }`, **AccordChip** `{ accord, size?, onPress?, selected? }` — Chip wrappers.
 - **Bottle** `{ houseName, size?, tint?, plain? }` SVG flacon fallback; `bottleHeight(size)`.
 - **UserList** `{ users, isPending, isError, error?, refetch, isRefetching?, emptyTitle, emptyHint?, emptyIcon?, emptyAction?, keyboardShouldPersistTaps? }` — FlatList of UserRows with states.
-- **ProfileView** (v2 profile layout; screens-a will replace) `{ profile: PublicProfile, self?, actions?, topBar?, stats?, statsLoading?, refreshing?, onRefresh? }`.
 
-## v2 wrappers (compile-only; replace when you touch a screen)
+## v2 wrappers
 
-- **Button** `{ label, onPress, variant?: 'primary'|'secondary'|'ghost'|'danger'|'ink', size?: 'lg'|'md'|'sm', icon?, loading?, disabled?, style? }` → PillButton. **IconButton** `{ icon, onPress, size?, tone?, accessibilityLabel }` → HeaderButton.
-- **ScreenHeader** `{ title, subtitle?, right?, left?, children? }` → Header. `eyebrow`/`compact` ignored.
-- **SegmentedControl** `{ options, value, onChange }` → TextTabs.
-- **PerfumeRow** `{ perfume, onPress?, onLongPress?, rank?, score?, subtitle?, trailing?, chevron?, showRating?, detail? }` → ListRow. `PERFUME_ROW_HEIGHT === LIST_ROW_HEIGHT`. **RankBadge** `{ rank, size? }` still exported.
-- **Meniscus** `{ score, size?, label? }` → ScoreRing.
+Removed in the final cleanup (ScreenHeader, SegmentedControl, PerfumeRow, Meniscus, ProfileView, ScorePill, `amber*` tokens, `fonts`, `type.serifBody`). `Button`/`IconButton` and `EmptyView` stay because components still use them.
 
 ## lib helpers worth knowing
 

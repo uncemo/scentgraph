@@ -67,7 +67,7 @@ export function FeedCard({ item, onLike, onAdd, onBookmark, bookmarked, onPressU
       {/* head */}
       <View style={styles.head}>
         <Pressable onPress={goUser} accessibilityRole="button" accessibilityLabel={`${name}'s profile`}>
-          <Avatar username={user.username} uri={user.avatar_url} size={40} />
+          <Avatar username={user.username} name={user.display_name} uri={user.avatar_url} size={40} />
         </Pressable>
         <View style={styles.headText}>
           <Text style={styles.sentence}>
@@ -215,6 +215,7 @@ const useStyles = makeStyles((t) => ({
   imageTile: {
     flex: 1,
     aspectRatio: 1,
+    maxHeight: 220,
     borderRadius: t.radius.m,
     overflow: 'hidden',
     backgroundColor: t.colors.paperDeep,

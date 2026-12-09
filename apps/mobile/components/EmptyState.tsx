@@ -55,7 +55,9 @@ const useStyles = makeStyles((t) => ({
     gap: 8,
   },
   compact: {
-    flex: 0,
+    flexGrow: 0,
+    flexShrink: 0,
+    flexBasis: 'auto',
     paddingVertical: 32,
     paddingBottom: 32,
   },

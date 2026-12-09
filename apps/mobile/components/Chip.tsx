@@ -4,7 +4,6 @@
 import { Pressable, StyleProp, Text, View, ViewStyle } from 'react-native';
 import { makeStyles, useTheme } from '@/lib/theme';
 import { Icon, IconName } from '@/components/Icon';
-import { ScoreRing } from '@/components/ScoreRing';
 import { haptic } from '@/lib/haptics';
 import { formatCount } from '@/lib/format';
 
@@ -66,12 +65,6 @@ export function Chip({ label, family, icon, trailingIcon, selected, onPress, siz
       {body}
     </Pressable>
   );
-}
-
-/** v2 name for a 0–10 score badge; now renders a ScoreRing (sm → s, md → m, lg → l). */
-export function ScorePill({ score, size = 'md', style }: { score: number | null | undefined; size?: 'sm' | 'md' | 'lg'; style?: StyleProp<ViewStyle> }) {
-  if (score == null) return null;
-  return <ScoreRing score={score} size={size === 'sm' ? 's' : size === 'lg' ? 'l' : 'm'} style={style} />;
 }
 
 /** Compact community rating (0–5 star scale from the catalogue) with optional count. */
