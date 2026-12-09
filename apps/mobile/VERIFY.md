@@ -26,54 +26,61 @@ Test accounts live in `docs/private/notes.md` (gitignored); never copy their pas
 Beli rebuild of Feed, Lists, Leaderboard, Rank, Profile, user pages, People search and the new
 featured-list screen (`/list/[slug]`). Walked in the web harness on :8082 (Chrome, desktop width —
 the window cannot shrink below ~1568 px; every screen is a single full-width column with 16 px
-gutters, so a 430 px layout only narrows the rows) against the live v3 API on :8000, in **both**
-light and dark (OS appearance toggled). `npx tsc --noEmit` green at every commit.
-
-**Data caveat:** the only signed-in account available (`e2e_claude`) has an auth user but no
-`profiles` row, so every write (`POST /me/perfumes`, follow, like) returns 500 and `/me`,
-`/leaderboard` return 404 "Profile not found". Items that need a populated account are ◻ below
-and must be re-walked once the lead restores the e2e profiles (see session log).
+gutters, so a 430 px layout only narrows the rows) against the live v3 API on :8000 (Supabase),
+signed in as `e2e_claude`, in **both** light and dark (OS appearance toggled). `npx tsc --noEmit`
+green at every commit. Test data written by the walk (all on `e2e_claude`): Sauvage Elixir ranked
+liked with notes, Acqua di Gio moved want → tried (fine), Another 13 ranked disliked, Sauvage
+re-ranked liked → fine via "Too tough to call", one like on the first feed event.
 
 ### Feed (home)
 - ✅ Header "SCENTGRAPH" with person-add → People. Search lookalike → /search. Pill row: Rank a perfume → `/search?intent=rank`, Trending → `/list/trending`, Recs for you → `/lists?tab=recs`.
-- ✅ Featured lists carousel from `/lists/featured` (11 lists, cover images, "You've tried 0 of 25"); skeleton while the API warms its 5-min cache; tap → `/list/[slug]`.
+- ✅ Featured lists carousel from `/lists/featured` (11 lists, cover images, "You've tried 1 of 25"); skeleton while the API warms its 5-min cache; tap → `/list/[slug]`.
+- ✅ "Your feed" FeedCards: "**Claude Tester** ranked **Sauvage**", meta "EDT · 2015 · Dior · #2", ScoreRing, bottle + house tiles, "Notes:" for the review event, Like / Rank / Save row, date. Like → optimistic heart + "1 like" (POST 204); Rank → rank flow; Save → want.
 - ✅ Empty feed: "Your feed is quiet" + Find people, then "People to follow" rows from `/users?q=`. **Fixed:** `EmptyState compact` collapsed to its padding on web (flex: 0 → flex-basis 0) and overlapped the carousel; screens pass `flexBasis: 'auto'` (foundation should fix the component).
-- ◻ FeedCards (like toggle optimistic + rollback, Rank ⊕ → rank flow, Save → want), cursor paging, pull-to-refresh — no feed events exist for this account.
-- ✅ Light + dark, no console errors.
+- ◻ Cursor paging (fewer than a page of events). ◻ Like rollback on failure (coded: reverts + toast).
+- ⚠ At desktop width the two FeedCard tiles are 760 px squares (`aspectRatio: 1` on `flex: 1`); at 430 px they are ~190 px, as designed. Foundation may want a `maxHeight` on the tiles.
+- ✅ Light + dark, no console errors or warnings.
 
 ### Lists
-- ✅ Header "MY LISTS" + "N perfumes", ⊕ header action → `/search?intent=rank`; TextTabs Tried 0 · Want to try 0 · Recs; `?tab=` deep link (`/lists?tab=recs`) selects the tab and tab taps update the URL.
+- ✅ Header "MY LISTS" + "N perfumes", ⊕ header action → `/search?intent=rank`; TextTabs Tried 4 · Want to try 0 · Recs; `?tab=` deep link selects the tab and tab taps update the URL.
+- ✅ Tried rows: rank number, "EDT · 2015 · Dior", notes snippet in quotes (or accords), ScoreRing coloured by score (10 / 6.9 / 5.5 / 3.9), best first.
+- ✅ Want rows: rating pill, ⊕ Rank → rank flow (want → tried upgrades in place, row leaves the Want tab), filled bookmark → remove confirmation sheet.
 - ✅ Recs: 30 rows from `/me/recs` with rating pill, ⊕ Rank and Save; sort pill ("Recommended" / A–Z) opens the picker sheet; A–Z re-sorts client-side; filter-icon pill shows the active count and clears.
-- ✅ Gender / Concentration pills open pickers (client-side filter; "Showing n of N" + "Nothing matches these filters" state coded).
+- ✅ Gender / Concentration pills open pickers (client-side filter; "Showing n of N" + "Nothing matches these filters" state).
 - ✅ Empty states: Tried → "Rank your first perfume"; Want → "Find perfumes"; Recs → "Rank a perfume".
-- ◻ Tried rows (rank number + ScoreRing + notes snippet), Want rows (⊕ starts ranking, filled bookmark → remove confirmation), long-press → Change how it was / Edit notes / Move to Want to try / Remove (confirmation) — needs a populated account.
+- ◻ Long-press → Change how it was / Edit notes / Move to Want to try / Remove (confirmation): the harness mouse cannot hold a press; the same ActionSheet + ReviewSheet code is exercised by the remove-confirmation sheet and the v2 walk. Device check needed.
 - ✅ Light + dark.
 
-### Rank flow (`/rank?perfume_id=`)
-- ✅ Modal header "HOW WAS IT?" + perfume name, × closes; perfume tile from `/perfumes/{id}`; three big reaction buttons tinted green/amber/red with the score range under each.
-- ✅ Error state ("Couldn't rank", Try again / Close) when the POST fails (500 here — the API returns no CORS headers on 500, so the browser reports "No connection"; a network-level message is correct for that).
-- ◻ Comparison step (bucket label "Comparing with perfumes you liked", two cards side by side with "New" tag, "Pick n of ~m", Too tough to call → `{too_tough:true}`), result step (ScoreRing, "Ranked #n of N", notes save, Done / See my list), 409 → PATCH sentiment re-rank path, cache invalidation. Coded against the contract; needs an account that can write.
+### Rank flow (`/rank?perfume_id=`, `perfumeId` fallback)
+- ✅ Modal header "HOW WAS IT?" + perfume name, × closes; perfume tile from `/perfumes/{id}`; three big reaction buttons tinted green/amber/red with the score range under each; "· current" marks the bucket of an already-ranked perfume.
+- ✅ Liked with one liked perfume: "COMPARING WITH PERFUMES YOU LIKED", "Which do you prefer?", "Pick 1 of ~1", two cards side by side (bottle, house, name, year, accords, "New" tag on the one being ranked), pick → result "Ranked #1 of 2" with ScoreRing 10, "1 comparison · perfumes you liked".
+- ✅ Notes: typing enables "Save notes" → PATCH review → "Saved" + toast; the snippet shows on the Tried row and the review event appears in the feed. Done closes; "See my list" → `/lists?tab=tried`.
+- ✅ Empty bucket: "It was fine" on Acqua di Gio → done immediately, 6.9, "Ranked #3 of 3 · No comparisons needed"; "I didn't like it" → 3.9, #4 of 4.
+- ✅ Re-rank: POST 409 → `PATCH {sentiment: 'fine'}` on Sauvage → comparison in the fine bucket; "Too tough to call" → `{too_tough: true}` → "Ranked #2 of 4 · 6.9 · 1 comparison". Lists, Profile, Feed and Leaderboard all reflect the change (cache invalidation).
+- ✅ Error state ("Couldn't rank", Try again / Close) when the POST fails (seen with a 404 "Perfume not found" and with a 500).
 - ◻ Haptics (device only).
 
 ### Leaderboard
-- ✅ Header + TextTabs Friends / Everyone; error view with Try again when `/leaderboard` 404s.
-- ◻ Rows "#rank · avatar · name · N ranked", own row highlighted in the list and pinned at the bottom ("You · N ranked" → Profile); "Just you so far" empty state on Friends.
+- ✅ Friends: "#1 Alice · 6 ranked", "#2 Claude Tester · 4 ranked" (own row teal-tinted), pinned bottom row "#2 Claude Tester · You · 4 ranked" → Profile. Everyone: 4 users incl. the owner's account. Error view with Try again when the API 404s.
+- ◻ "Just you so far" empty state on Friends (account follows alice).
+- ✅ Light + dark.
 
 ### Profile (me)
-- ✅ Header "PROFILE" with "…" → ActionSheet (Edit profile / My lists / Settings / Sign out). Error view when `/me` fails. **Fixed:** the screen stayed on the skeleton forever when `/me` errored (the dependent `/users/{me}` query is "pending" while disabled).
-- ◻ Avatar with teal ring, name, @username, bio, Edit profile pill, StatsRow (Tried → `/lists?tab=tried`, Want → `/lists?tab=want`, Followers, Following), "#n on the leaderboard" line, Scent profile chips (accords tinted, notes outlined, houses with counts), ranked rows (long-press → Change how it was / Edit notes), Edit profile sheet, Settings sheet, Sign out.
+- ✅ Header "PROFILE" with "…" → ActionSheet (Edit profile / My lists / Settings / Sign out). Avatar with teal ring, name, @username, bio, Edit profile pill, StatsRow 4 · 0 · 0 · 1 (Tried → `/lists?tab=tried`, Want → `/lists?tab=want`, Followers, Following), "#2 on the leaderboard" → Leaderboard, Scent profile (accord chips tinted, note chips outlined, "Dior · 2" house chips, "8 comparisons made"), Ranked rows with notes snippet + ScoreRing. Pull-to-refresh wiring on all five queries.
+- ✅ Error view when `/me` fails. **Fixed:** the screen stayed on the skeleton forever when `/me` errored (the dependent `/users/{me}` query is "pending" while disabled).
+- ◻ Edit profile sheet / Settings sheet / Sign out: same code as the v2 walk, restyled with PillButton; not re-run (would sign the shared harness session out).
 
 ### Other users (`/user/[username]`)
-- ✅ `/user/alice`: header "@ALICE" with back chevron, avatar, name, @handle, Follow pill, StatsRow 0 · 1 · 0 · 0 (Followers/Following tap through), "Ranked" section with the compact empty state ("alice hasn't ranked anything yet"). Light + dark.
+- ✅ `/user/e2e_alice`: header "ALICE" with back chevron, avatar, name, @handle, bio, Following pill (FollowButton), StatsRow 6 · 0 · 1 · 0 (Followers/Following tap through), "#1 on the leaderboard", Scent profile from `/users/{username}/stats`, 6 ranked rows with scores (10 … 1.7) and alice's review snippet. Light + dark.
+- ✅ `/user/alice` (seed profile, no data): compact empty state "alice hasn't ranked anything yet", Follow pill.
 - ✅ Followers / Following screens: Header with back, UserList (empty states; Following offers "Find people").
-- ◻ Scent profile from `/users/{username}/stats`, leaderboard line, ranked rows, Follow → Following (optimistic) — alice has no data and the follow write 500s for this account.
+- ⚠ Avatar initial comes from the username ("E" for e2e_alice / Alice) — foundation `Avatar` should prefer the display name.
 
 ### Featured list (`/list/[slug]`)
-- ✅ `/list/trending`, `/list/best-woody`: header title + subtitle, "You've tried 0 of 25" progress bar, numbered rows with rating pill, ⊕ Rank and Save (filled when `me_status` says so). Light + dark.
-- ◻ Save → want and ⊕ → rank flow writes.
+- ✅ `/list/trending`, `/list/best-woody`: header title + subtitle, "You've tried 1 of 25" progress bar, numbered rows with rating pill, ⊕ Rank (check when tried) and Save (filled when wanted). Light + dark.
 
 ### People search (`/users`)
-- ✅ Header "PEOPLE" with back, SearchField autofocus, "al" → alice row (UserRow), empty copy.
+- ✅ Header "PEOPLE" with back, SearchField autofocus, "al" → alice row (UserRow), "e2e" → the three e2e accounts, empty copy.
 
 ## Cross-cutting
 - ✅ Every list has a skeleton, an empty view and an error view with Retry (stop the API to check). Skeletons seen on Explore results and detail; error views ◻.

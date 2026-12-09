@@ -561,3 +561,15 @@ Fixed on the way: `EmptyState compact` collapses on web (flex: 0 → flex-basis 
   its "View" toast action navigates to `/my-perfumes` → should be `/lists?tab=want`.
 - API: a 500 response carries no CORS headers, so the web client sees a network error instead of the
   status (shows as "No connection" in the UI).
+
+**Follow-up (same day):** the 404/500s above were the dev API running against the local Postgres
+mirror; the lead pointed it back at Supabase (migration 0004 applied). Re-walked everything signed
+in as `e2e_claude`: full rank flow (liked with a comparison + notes, empty fine/disliked buckets,
+re-rank via PATCH sentiment, Too tough to call), Lists Tried/Want/Recs with data, Feed cards + like,
+Leaderboard Friends/Everyone with the pinned row, Profile and `/user/e2e_alice` with scent profile
+and ranked rows — all ✅ light + dark; VERIFY.md updated. No accounts created. Test data written on
+e2e_claude: Sauvage Elixir (liked, notes), Acqua di Gio want → tried (fine), Another 13 (disliked),
+Sauvage re-ranked to fine, one feed like. Still open: foundation `EmptyState compact` (flex: 0) and
+`Avatar` initial from username; FeedCard tiles are 760 px squares at desktop width (fine at 430);
+`(tabs)/_layout.tsx` still registers the deleted `my-perfumes` route; screens-b's `/my-perfumes`
+toast link.
