@@ -1,162 +1,119 @@
-import { FlatList, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+// Feed tab (Beli home): search lookalike, teal pill row, Featured lists carousel, then "Your feed"
+// cards with Like (optimistic), Rank (⊕ → rank flow) and Save (want). Pull-to-refresh, cursor paging.
+import { useCallback } from 'react';
+import { FlatList, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { getFeed, searchUsers } from '@/lib/api';
-import { makeStyles, useTheme } from '@/lib/theme';
-import { timeAgo } from '@/lib/format';
-import { ScreenHeader } from '@/components/ScreenHeader';
-import { PerfumeImage } from '@/components/PerfumeImage';
-import { Avatar } from '@/components/Avatar';
-import { Chip, ScorePill } from '@/components/Chip';
-import { Icon, IconName } from '@/components/Icon';
-import { Button, IconButton } from '@/components/Button';
+import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import { errorMessage, getFeaturedLists, getFeed, likeFeedItem, searchUsers, unlikeFeedItem } from '@/lib/api';
+import { makeStyles } from '@/lib/theme';
+import { Header, HeaderButton } from '@/components/Header';
+import { FeedCard } from '@/components/FeedCard';
 import { UserRow } from '@/components/UserRow';
-import { Tappable } from '@/components/Tappable';
-import { EmptyView, ErrorView, FeedSkeleton, ListFooterLoading } from '@/components/StateViews';
-import type { FeedEvent } from '@/types/api';
+import { EmptyState } from '@/components/EmptyState';
+import { ErrorView, FeedSkeleton, ListFooterLoading } from '@/components/StateViews';
+import { useToast } from '@/components/Toast';
+import { FeedTop } from '@/components/feed/FeedTop';
+import { usePerfumeActions } from '@/components/lists/usePerfumeActions';
+import type { FeedEvent, FeedPage } from '@/types/api';
 
-function verb(event: FeedEvent): { icon: IconName; text: string } {
-  switch (event.type) {
-    case 'ranked':
-      return { icon: 'podium-outline', text: 'ranked' };
-    case 'wanted':
-      return { icon: 'bookmark-outline', text: 'wants to try' };
-    case 'reviewed':
-      return { icon: 'chatbubble-ellipses-outline', text: 'reviewed' };
-  }
-}
-
-function FeedCard({ event }: { event: FeedEvent }) {
-  const t = useTheme();
-  const styles = useStyles();
-  const router = useRouter();
-  const { icon, text } = verb(event);
-  const name = event.user.display_name || event.user.username;
-  return (
-    <View style={styles.card}>
-      <View style={styles.cardHead}>
-        <Pressable
-          onPress={() => router.push(`/user/${event.user.username}`)}
-          hitSlop={6}
-          style={styles.who}
-          accessibilityRole="button"
-          accessibilityLabel={`${name}'s profile`}
-        >
-          <Avatar username={event.user.username} uri={event.user.avatar_url} size={38} />
-          <View style={styles.whoText}>
-            <Text style={styles.name} numberOfLines={1}>
-              {name}
-            </Text>
-            <View style={styles.verbRow}>
-              <Icon name={icon} size={13} color={t.colors.muted} />
-              <Text style={styles.verb}>
-                {text} · {timeAgo(event.created_at)}
-              </Text>
-            </View>
-          </View>
-        </Pressable>
-        {event.type === 'ranked' && event.payload.score != null ? <ScorePill score={event.payload.score} /> : null}
-      </View>
-
-      {event.perfume ? (
-        <Tappable
-          style={styles.perfume}
-          onPress={() => router.push(`/perfume/${event.perfume!.id}`)}
-          accessibilityRole="button"
-          accessibilityLabel={`${event.perfume.name} by ${event.perfume.house.name}`}
-        >
-          <PerfumeImage perfume={event.perfume} size={48} height={60} tile />
-          <View style={styles.perfumeText}>
-            <Text style={styles.perfumeHouse} numberOfLines={1}>
-              {event.perfume.house.name}
-            </Text>
-            <Text style={styles.perfumeName} numberOfLines={2}>
-              {event.perfume.name}
-            </Text>
-          </View>
-          {event.type === 'ranked' && event.payload.rank_position != null ? <Chip label={`#${event.payload.rank_position}`} size="sm" /> : <Icon name="chevron-forward" size={18} color={t.colors.hairlineStrong} />}
-        </Tappable>
-      ) : null}
-
-      {event.payload.review ? (
-        <Text style={styles.review} numberOfLines={5}>
-          “{event.payload.review}”
-        </Text>
-      ) : null}
-    </View>
-  );
-}
-
-function Suggestions({ refreshing, onRefresh }: { refreshing: boolean; onRefresh: () => void }) {
-  const t = useTheme();
-  const styles = useStyles();
-  const router = useRouter();
-  const people = useQuery({ queryKey: ['users', ''], queryFn: () => searchUsers({ q: '', limit: 5 }), retry: 0 });
-  return (
-    <ScrollView style={styles.suggest} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={t.colors.amber} />}>
-      <EmptyView
-        compact
-        icon="people-outline"
-        title="Your feed is quiet"
-        hint="Follow a few people to see what they rank and review. Or rank something yourself to get the ball rolling."
-        action={
-          <>
-            <Button label="Find people" variant="secondary" size="md" icon="search-outline" onPress={() => router.push('/users')} />
-            <Button label="Explore" variant="ghost" size="md" icon="compass-outline" onPress={() => router.navigate('/')} />
-          </>
-        }
-      />
-      {people.data && people.data.length > 0 ? (
-        <View>
-          <Text style={styles.suggestTitle}>People to follow</Text>
-          {people.data.map((u) => (
-            <UserRow key={u.id} user={u} />
-          ))}
-        </View>
-      ) : null}
-    </ScrollView>
-  );
-}
+const FEED_KEY = ['feed'];
 
 export default function Feed() {
   const styles = useStyles();
   const router = useRouter();
-  const { data, isPending, isError, error, refetch, fetchNextPage, hasNextPage, isFetchingNextPage, isRefetching } = useInfiniteQuery({
-    queryKey: ['feed'],
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const { rank, saveWant, saved } = usePerfumeActions();
+
+  const feed = useInfiniteQuery({
+    queryKey: FEED_KEY,
     queryFn: ({ pageParam }) => getFeed(pageParam),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
   });
+  const lists = useQuery({ queryKey: ['featuredLists'], queryFn: getFeaturedLists });
+  const events = feed.data?.pages.flatMap((p) => p.items) ?? [];
+  const empty = !feed.isPending && !feed.isError && events.length === 0;
+  // Suggestions for an empty feed (the API returns a few profiles for an empty query).
+  const people = useQuery({ queryKey: ['users', ''], queryFn: () => searchUsers({ q: '', limit: 5 }), enabled: empty, retry: 0 });
 
-  const events = data?.pages.flatMap((p) => p.items) ?? [];
+  function patchItem(id: string, patch: (item: FeedEvent) => FeedEvent) {
+    queryClient.setQueryData<InfiniteData<FeedPage>>(FEED_KEY, (old) =>
+      old ? { ...old, pages: old.pages.map((p) => ({ ...p, items: p.items.map((i) => (i.id === id ? patch(i) : i)) })) } : old
+    );
+  }
+
+  const toggleLike = useCallback(
+    async (item: FeedEvent) => {
+      const liked = !item.liked_by_me;
+      patchItem(item.id, (i) => ({ ...i, liked_by_me: liked, likes: Math.max(0, i.likes + (liked ? 1 : -1)) }));
+      try {
+        await (liked ? likeFeedItem(item.id) : unlikeFeedItem(item.id));
+      } catch (e) {
+        patchItem(item.id, (i) => ({ ...i, liked_by_me: !liked, likes: Math.max(0, i.likes + (liked ? -1 : 1)) }));
+        toast.error(errorMessage(e));
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [queryClient, toast]
+  );
+
+  const renderItem = useCallback(
+    ({ item }: { item: FeedEvent }) => (
+      <FeedCard
+        item={item}
+        onLike={toggleLike}
+        onAdd={(i) => i.perfume && rank(i.perfume)}
+        onBookmark={(i) => i.perfume && saveWant(i.perfume)}
+        bookmarked={!!item.perfume && saved.has(item.perfume.id)}
+      />
+    ),
+    [toggleLike, rank, saveWant, saved]
+  );
+
+  function refresh() {
+    feed.refetch();
+    lists.refetch();
+  }
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader title="Feed" subtitle="What your people are ranking" right={<IconButton icon="person-add-outline" tone="card" onPress={() => router.push('/users')} accessibilityLabel="Find people" />} />
-      {isPending ? (
-        <FeedSkeleton />
-      ) : isError ? (
-        <ErrorView error={error} onRetry={refetch} />
-      ) : events.length === 0 ? (
-        <Suggestions refreshing={isRefetching} onRefresh={refetch} />
-      ) : (
-        <FlatList
-          data={events}
-          keyExtractor={(item) => item.id}
-          renderItem={({ item }) => <FeedCard event={item} />}
-          contentContainerStyle={styles.list}
-          refreshing={isRefetching && !isFetchingNextPage}
-          onRefresh={refetch}
-          onEndReached={() => {
-            if (hasNextPage && !isFetchingNextPage) fetchNextPage();
-          }}
-          onEndReachedThreshold={0.5}
-          initialNumToRender={8}
-          windowSize={7}
-          removeClippedSubviews
-          ListFooterComponent={<ListFooterLoading visible={isFetchingNextPage} />}
-        />
-      )}
+      <Header title="ScentGraph" right={<HeaderButton icon="person-add-outline" accessibilityLabel="Find people" onPress={() => router.push('/users')} />} border={false} />
+      <FlatList
+        data={feed.isPending || feed.isError ? [] : events}
+        keyExtractor={(item) => item.id}
+        renderItem={renderItem}
+        contentContainerStyle={styles.list}
+        refreshing={feed.isRefetching && !feed.isFetchingNextPage}
+        onRefresh={refresh}
+        onEndReached={() => {
+          if (feed.hasNextPage && !feed.isFetchingNextPage) feed.fetchNextPage();
+        }}
+        onEndReachedThreshold={0.5}
+        initialNumToRender={6}
+        windowSize={7}
+        ListHeaderComponent={<FeedTop lists={lists.data?.items} listsLoading={lists.isPending} showFeedTitle={!empty} />}
+        ListEmptyComponent={
+          feed.isPending ? (
+            <FeedSkeleton cards={2} />
+          ) : feed.isError ? (
+            <ErrorView compact error={feed.error} onRetry={feed.refetch} />
+          ) : (
+            <View>
+              <EmptyState compact icon="people-outline" title="Your feed is quiet" body="Follow a few people to see what they rank and write. Or rank something yourself to get the ball rolling." actionLabel="Find people" onAction={() => router.push('/users')} />
+              {people.data && people.data.length > 0 ? (
+                <View>
+                  <Text style={styles.suggestTitle}>People to follow</Text>
+                  {people.data.map((u) => (
+                    <UserRow key={u.id} user={u} />
+                  ))}
+                </View>
+              ) : null}
+            </View>
+          )
+        }
+        ListFooterComponent={<ListFooterLoading visible={feed.isFetchingNextPage} />}
+      />
     </View>
   );
 }
@@ -167,89 +124,13 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.paper,
   },
   list: {
-    paddingHorizontal: 16,
-    paddingTop: 4,
     paddingBottom: 24,
-    gap: 12,
-  },
-  card: {
-    backgroundColor: t.colors.card,
-    borderWidth: 1,
-    borderColor: t.colors.hairline,
-    borderRadius: t.radius.l,
-    padding: 14,
-    gap: 12,
-    ...t.shadow.card,
-  },
-  cardHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  who: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    flex: 1,
-    minHeight: 44,
-  },
-  whoText: {
-    flex: 1,
-  },
-  name: {
-    fontFamily: t.fonts.serif,
-    fontSize: 15,
-    color: t.colors.ink,
-  },
-  verbRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 2,
-  },
-  verb: {
-    fontSize: 12,
-    color: t.colors.muted,
-  },
-  perfume: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: t.colors.paper,
-    borderRadius: t.radius.m,
-    padding: 10,
-  },
-  perfumeText: {
-    flex: 1,
-  },
-  perfumeHouse: {
-    fontSize: 11,
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
-    color: t.colors.muted,
-  },
-  perfumeName: {
-    fontFamily: t.fonts.serif,
-    fontSize: 16,
-    lineHeight: 20,
-    color: t.colors.ink,
-    marginTop: 2,
-  },
-  review: {
-    ...t.type.serifBody,
-    fontSize: 15,
-    lineHeight: 22,
-    color: t.colors.ink2,
-    fontStyle: 'italic',
-  },
-  suggest: {
-    flex: 1,
   },
   suggestTitle: {
-    ...t.type.eyebrow,
-    color: t.colors.muted,
+    ...t.type.h3,
+    color: t.colors.ink,
     paddingHorizontal: t.spacing.gutter,
-    marginBottom: 6,
+    paddingTop: 8,
+    paddingBottom: 6,
   },
 }));
