@@ -3,6 +3,29 @@
 Short notes per working session. Newest first. Anything a future session needs to know that
 the code and git history don't already say.
 
+## 2026-12-09 — lead (multi-agent v2 build)
+
+**Done**
+- Coordinated data / api / mobile specialists against `docs/plan-2026-12-09.md`. Their own
+  sections follow below. Lead-level: local Postgres 17 installed for offline dev; CI workflow
+  (pytest + tsc, green on first run); EAS: `expo-dev-client`, bundle ids, Supabase public vars
+  registered as EAS env vars for all three environments; iOS simulator development build
+  `b8630fff` built on EAS, installed and launched on the simulator (dev-client home screen finds
+  Metro at 192.168.1.150:8082; the "Open in ScentGraph" tap is manual).
+- Supabase was paused (free tier, 2 active projects/owner). Doruk chose to pause **knowledge app**;
+  ScentGraph restored in ~10 min. Migration 0003 applied over the session pooler; catalogue
+  imported (57,262 perfumes, 65 s); `ANALYZE` run; API on :8000 restarted and smoke-tested;
+  discover/accord fixes verified live (90 distinct perfumes across the discover rows).
+- Reviewed simulator screenshots (Explore, Sauvage detail): the blue gear overlay is Expo Go's
+  dev button, not ours.
+
+**Blocked / for Doruk**
+- Railway `variables --set` + `up`: refused by the auto-mode safety classifier (both attempts).
+  Commands in README "Needed updates" 3.
+- Device-only checks in `apps/mobile/VERIFY.md` (Google tap, haptics, keyboard).
+- Catalogue licensing decision before any public launch.
+- Resume "knowledge app" on Supabase when ScentGraph goes idle again (or upgrade to Pro).
+
 ## 2026-12-09 — api
 
 Backend half of the v2 plan (`docs/plan-2026-12-09.md`), built and measured against local
