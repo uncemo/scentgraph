@@ -1,19 +1,16 @@
-// People search: /users?q= prefix match on username / display name.
+// People search: /users?q= prefix match on username / display name, rows as UserRow.
 import { useState } from 'react';
 import { View } from 'react-native';
-import { useRouter } from 'expo-router';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { searchUsers } from '@/lib/api';
 import { makeStyles } from '@/lib/theme';
 import { useDebounced } from '@/lib/hooks';
-import { ScreenHeader } from '@/components/ScreenHeader';
-import { IconButton } from '@/components/Button';
+import { Header } from '@/components/Header';
 import { SearchField } from '@/components/SearchField';
 import { UserList } from '@/components/UserList';
 
 export default function UserSearch() {
   const styles = useStyles();
-  const router = useRouter();
   const [q, setQ] = useState('');
   const debounced = useDebounced(q.trim(), 250);
   const query = useQuery({
@@ -23,9 +20,11 @@ export default function UserSearch() {
   });
   return (
     <View style={styles.screen}>
-      <ScreenHeader compact title="People" subtitle="Find rankers to follow" left={<IconButton icon="chevron-back" onPress={() => router.back()} accessibilityLabel="Back" />}>
-        <SearchField value={q} onChangeText={setQ} placeholder="Username or name" autoFocus />
-      </ScreenHeader>
+      <Header title="People" onBack>
+        <View style={styles.search}>
+          <SearchField value={q} onChangeText={setQ} placeholder="Search a member" autoFocus />
+        </View>
+      </Header>
       <UserList
         users={query.data}
         isPending={query.isPending}
@@ -44,4 +43,5 @@ export default function UserSearch() {
 
 const useStyles = makeStyles((t) => ({
   screen: { flex: 1, backgroundColor: t.colors.paper },
+  search: { paddingHorizontal: t.spacing.gutter, paddingBottom: 10 },
 }));
