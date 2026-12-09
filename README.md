@@ -63,7 +63,42 @@ API and mobile app are filled in and gitignored.
 - The app's own sign-up flow has not been tested, because email confirmation is on in Supabase
   and the built-in mailer allows only a few emails per hour.
 
-## Where we left off (2026-12-09)
+## Where we left off (2026-12-09, evening — v3 "Beli for perfume")
+
+**Done in the v3 build (lead + api, mobile-foundation, mobile-screens-a, mobile-screens-b agents)**
+
+- **Design**: the app now follows Beli's UI/UX (`docs/design-beli.md`: white surfaces, deep teal
+  accent, score rings coloured green/amber/red, underline text tabs, outlined filter pills, list
+  rows instead of cards, Beli-style feed cards). Contract: `docs/plan-2026-12-09b.md`.
+- **Ranking like Beli**: `How was it?` → *I liked it! / It was fine / I didn't like it* →
+  pairwise comparisons inside that bucket with **Too tough to call** → score in the bucket's
+  range (liked 7–10, fine 4–6.9, disliked 0–3.9). Migration `0004_beli.sql` (applied to
+  Supabase and local), `sentiment` on `user_perfumes`, existing rows backfilled and rescored.
+- **API v3**: `/leaderboard` (friends/everyone, own row always present), `/me/recs`,
+  `/lists/featured` + `/lists/featured/{slug}` (top-rated, trending, best-<accord>, new-this-year),
+  feed likes (`POST/DELETE /feed/{id}/like`) and enriched feed items, `friends` scores on
+  `/perfumes/{id}`, `/users/{username}/stats`, `PATCH /me/perfumes/{id}` with `sentiment`,
+  JSON 500s that keep CORS headers, 404 `Profile not found` for valid tokens without a profile.
+  62 tests (+6 Postgres-only).
+- **Mobile v3**: five tabs **Feed · Lists · Search · Leaderboard · Profile**; Feed with featured
+  lists carousel, teal action pills and likeable cards; Lists with Tried / Want to try / Recs;
+  Search with recent searches, filter pills and trending/top-rated rows; perfume page with
+  three score rings (you / friends / community), "Your take" block, friends' notes; house page;
+  leaderboard; profile with stats row, scent profile and leaderboard rank; onboarding and auth
+  restyled. VERIFY.md: screens-a 41 ✅ / 6 ◻, screens-b 23 ✅ / 7 ◻, 0 ❌. Screenshot-checked
+  on the iPhone 17 Pro simulator (Expo Go) against Supabase.
+- **Env files**: `apps/api/.env` = Supabase, `apps/api/.env.local` = local Postgres mirror.
+  Run the dev API with `--env-file .env` when the mobile app (Supabase Auth) talks to it.
+
+**Pick up here**
+
+1. Railway deploy — "Needed updates" item 3 (owner's terminal).
+2. Real device: Continue with Google, haptics, keyboard, pull-to-refresh (VERIFY.md ◻ items).
+3. Catalogue licensing decision before any public launch (task-board 37).
+4. Optional: `Change` on a ranked perfume re-ranks from scratch; a `session_id` param on
+   `/rank` would let it continue the `PATCH {sentiment}` session instead.
+
+## Where we left off (2026-12-09, midday — v2)
 
 **Done today (multi-agent build: data, api, mobile specialists + lead)**
 

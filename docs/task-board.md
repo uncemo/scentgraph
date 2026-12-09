@@ -53,3 +53,12 @@
 - [ ] 37. Catalogue licensing review before public launch (Fragrantica-derived data)
 - [ ] 24b. Railway deploy — still needs the owner to run the variables + `railway up` commands
 
+
+## Phase F — v3 Beli-style rebuild (2026-12-09 evening, multi-agent)
+- [x] 38. Design spec from Beli's App Store screens + critiques (`docs/design-beli.md`), v3 contract (`docs/plan-2026-12-09b.md`)
+- [x] 39. Migration 0004 (sentiment buckets, feed_likes, rank_sessions.sentiment) applied to Supabase + local; existing rows backfilled and rescored
+- [x] 40. API v3: bucketed ranking + too-tough, /leaderboard, /me/recs, /lists/featured, feed likes, friends scores, users stats, CORS-safe 500s, profile 404 — 62 tests
+- [x] 41. Mobile foundation: Beli tokens, ScoreRing/TextTabs/FilterPills/PillButton/ListRow/FeedCard/…, five-tab layout, typed v3 client, v2 aliases removed
+- [x] 42. Mobile screens: Feed, Lists, Rank, Leaderboard, Profile/user, Search, Perfume, House, Onboarding, Auth — VERIFY.md 64 ✅ / 13 ◻ / 0 ❌
+- [x] 43. Simulator screenshot pass (Expo Go, iPhone 17 Pro, Supabase data) — Feed, Lists, Search, Leaderboard, Profile, perfume page
+- [ ] 44. `/rank` session resume for sentiment change (optional polish)

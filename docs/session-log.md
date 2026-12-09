@@ -3,6 +3,30 @@
 Short notes per working session. Newest first. Anything a future session needs to know that
 the code and git history don't already say.
 
+## 2026-12-09 (evening) — lead (v3 Beli-style rebuild)
+
+- Request: "find an online ui/ux template and use it, make it like Beli, finish everything".
+  Template = Beli itself: inspected its App Store screenshots and two Pratt design critiques,
+  wrote `docs/design-beli.md` (visual language + interaction model mapped to perfumes) and the
+  v3 contract `docs/plan-2026-12-09b.md` (ownership, migration 0004, scoring, API additions,
+  mobile scope, DoD).
+- Ran four specialists: api, mobile-foundation (first), then mobile-screens-a and -b in
+  parallel; routed their cross-area requests (FilterPill nested button, EmptyState flex,
+  Avatar initial, FeedCard tile height, CORS-less 500s, profile 404, toast route).
+- Blocker found and fixed: the api agent had restarted the dev API with `--env-file .env.local`
+  (local Postgres) while the harness signs in through Supabase → every `/me` call 404'd and the
+  agents concluded the test accounts were gone. Applied 0004 to Supabase myself (`psql -1`
+  over the pooler), restarted the API with `.env`, corrected the plan doc. The api agent's
+  "verified on Supabase" statements in its first report were the local mirror; it retracted them.
+- Rescored all 13 tried rows on Supabase with `ranking.recompute_scores` (6 scores changed) so
+  backfilled sentiments and bucket ranges agree.
+- Lead polish: featured-list tiles got a full-height tint + hairline (white product shots
+  looked unclipped on the simulator).
+- Verified: tsc green, 62 API tests green, screenshots of Feed/Lists/Search/Leaderboard/
+  Profile/perfume on the iPhone 17 Pro simulator via Expo Go deep links against Supabase.
+- Harness data touched today on e2e_claude (by the screen agents): Sauvage Elixir, Acqua di Gio,
+  Another 13 ranked; Sauvage re-ranked; one feed like; Eau Sauvage saved and removed (net zero).
+
 ## api — 2026-12-09 (v3 Beli)
 
 Backend half of `docs/plan-2026-12-09b.md`. Tests: **60 on SQLite (+6 skipped), 66 with
