@@ -35,7 +35,7 @@ export function SectionHeader({ title, subtitle, actionLabel, onAction, right }:
       {actionLabel && onAction ? (
         <Pressable onPress={onAction} hitSlop={10} accessibilityRole="button" accessibilityLabel={`${actionLabel}: ${title}`} style={styles.action}>
           <Text style={styles.actionText}>{actionLabel}</Text>
-          <Icon name="chevron-forward" size={14} color={t.colors.amber} />
+          <Icon name="chevron-forward" size={14} color={t.colors.accent} />
         </Pressable>
       ) : null}
     </View>
@@ -121,9 +121,9 @@ const useStyles = makeStyles((t) => ({
     paddingBottom: 2,
   },
   actionText: {
-    fontFamily: t.fonts.serif,
+    fontWeight: '600',
     fontSize: 14,
-    color: t.colors.amber,
+    color: t.colors.accent,
   },
   row: {
     flexDirection: 'row',

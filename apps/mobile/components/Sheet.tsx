@@ -1,4 +1,4 @@
-// Bottom sheet built on Modal: scrim, slide-up card, grab handle, title row. Works on web too
+// Bottom sheet built on Modal: scrim, slide-up white card, grab handle, title row. Works on web too
 // (where Alert/ActionSheet don't), so it also backs our ActionSheet.
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { Animated, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
@@ -21,9 +21,11 @@ interface SheetProps {
   tall?: boolean;
   /** Render children directly (no ScrollView) — for FlatLists inside. */
   flat?: boolean;
+  /** Hide the × close button (sheets that must be completed, e.g. the rank flow). */
+  hideClose?: boolean;
 }
 
-export function Sheet({ visible, onClose, title, subtitle, children, headerRight, footer, tall, flat }: SheetProps) {
+export function Sheet({ visible, onClose, title, subtitle, children, headerRight, footer, tall, flat, hideClose }: SheetProps) {
   const t = useTheme();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
@@ -76,9 +78,11 @@ export function Sheet({ visible, onClose, title, subtitle, children, headerRight
                 {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
               </View>
               {headerRight}
-              <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close" style={styles.close}>
-                <Icon name="close" size={18} color={t.colors.ink} />
-              </Pressable>
+              {hideClose ? null : (
+                <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close" style={styles.close}>
+                  <Icon name="close" size={18} color={t.colors.ink} />
+                </Pressable>
+              )}
             </View>
           ) : null}
           {body}
@@ -116,7 +120,7 @@ export function ActionSheet({ visible, onClose, title, subtitle, actions }: { vi
             accessibilityLabel={a.label}
             style={({ pressed }) => [styles.actionRow, pressed && styles.actionPressed]}
           >
-            {a.icon ? <Icon name={a.icon} size={20} color={a.destructive ? t.colors.danger : t.colors.ink} /> : null}
+            {a.icon ? <Icon name={a.icon} size={22} color={a.destructive ? t.colors.danger : t.colors.ink} /> : null}
             <Text style={[styles.actionLabel, a.destructive && { color: t.colors.danger }]}>{a.label}</Text>
           </Pressable>
         ))}
@@ -158,7 +162,7 @@ const useStyles = makeStyles((t) => ({
   },
   handle: {
     alignSelf: 'center',
-    width: 40,
+    width: 36,
     height: 5,
     borderRadius: 3,
     backgroundColor: t.colors.hairlineStrong,
@@ -175,18 +179,19 @@ const useStyles = makeStyles((t) => ({
     flex: 1,
   },
   title: {
-    ...t.type.h2,
+    ...t.type.h3,
+    fontSize: 18,
     color: t.colors.ink,
   },
   subtitle: {
     marginTop: 2,
-    fontSize: 13,
+    ...t.type.meta,
     color: t.colors.muted,
   },
   close: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     backgroundColor: t.colors.paperDeep,
     alignItems: 'center',
     justifyContent: 'center',
@@ -220,11 +225,11 @@ const useStyles = makeStyles((t) => ({
     borderRadius: t.radius.s,
   },
   actionPressed: {
-    backgroundColor: t.colors.amberTint,
+    backgroundColor: t.colors.accentTint,
   },
   actionLabel: {
-    fontFamily: t.fonts.serif,
-    fontSize: 17,
+    fontSize: 16,
+    fontWeight: '500',
     color: t.colors.ink,
   },
 }));

@@ -117,7 +117,7 @@ export function ProfileView({ profile, self = false, actions, topBar, stats, sta
           {showScent ? (
             <View style={styles.scentCard}>
               <View style={styles.scentHead}>
-                <Icon name="color-palette-outline" size={18} color={t.colors.amber} />
+                <Icon name="color-palette-outline" size={18} color={t.colors.accent} />
                 <Text style={styles.scentTitle}>Your scent profile</Text>
               </View>
               {statsLoading || !stats ? (
@@ -221,7 +221,7 @@ const useStyles = makeStyles((t) => ({
   },
   displayName: {
     marginTop: 16,
-    fontFamily: t.fonts.serifBold,
+    fontWeight: '700',
     fontSize: 26,
     color: t.colors.ink,
     letterSpacing: -0.3,
@@ -244,13 +244,10 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     marginTop: 22,
-    marginHorizontal: t.spacing.gutter,
-    backgroundColor: t.colors.card,
-    borderWidth: 1,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
     borderColor: t.colors.hairline,
-    borderRadius: t.radius.l,
-    paddingVertical: 12,
-    ...t.shadow.card,
+    paddingVertical: 10,
   },
   stat: {
     flex: 1,
@@ -264,7 +261,7 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.hairline,
   },
   statValue: {
-    fontFamily: t.fonts.serifBold,
+    fontWeight: '700',
     fontSize: 20,
     color: t.colors.ink,
   },
@@ -279,14 +276,11 @@ const useStyles = makeStyles((t) => ({
   },
   scentCard: {
     marginTop: 20,
-    marginHorizontal: t.spacing.gutter,
-    backgroundColor: t.colors.card,
-    borderWidth: 1,
-    borderColor: t.colors.hairline,
-    borderRadius: t.radius.l,
-    padding: 16,
+    paddingHorizontal: t.spacing.gutter,
+    paddingVertical: 16,
     gap: 14,
-    ...t.shadow.card,
+    borderBottomWidth: 1,
+    borderBottomColor: t.colors.hairline,
   },
   scentHead: {
     flexDirection: 'row',
@@ -314,8 +308,7 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.muted,
   },
   listHead: {
-    marginTop: 28,
-    marginBottom: 8,
-    paddingHorizontal: t.spacing.gutter,
+    marginTop: 16,
+    marginBottom: 0,
   },
 }));

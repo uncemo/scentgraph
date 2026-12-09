@@ -35,7 +35,7 @@ export function AuthScreen({
       >
         {topLeft ? <View style={styles.topLeft}>{topLeft}</View> : null}
         <View style={styles.brand}>
-          <Bottle houseName="ScentGraph" size={30} tint={t.colors.amber} plain />
+          <Bottle houseName="ScentGraph" size={30} tint={t.colors.accent} plain />
           <Text style={styles.wordmark}>ScentGraph</Text>
         </View>
         <View style={styles.hero}>
@@ -74,14 +74,14 @@ export function Field({ icon, hint, label, secureTextEntry, style, maxLength, sh
       <View style={[styles.field, focused && styles.fieldFocused, props.multiline && styles.fieldMultiline]}>
         {icon ? (
           <View style={styles.fieldIcon}>
-            <Icon name={icon} size={18} color={focused ? t.colors.amber : t.colors.muted} />
+            <Icon name={icon} size={18} color={focused ? t.colors.accent : t.colors.muted} />
           </View>
         ) : null}
         <TextInput
           placeholderTextColor={t.colors.muted}
           secureTextEntry={secureTextEntry && !reveal}
           maxLength={maxLength}
-          selectionColor={t.colors.amber}
+          selectionColor={t.colors.accent}
           accessibilityLabel={label ?? (typeof props.placeholder === 'string' ? props.placeholder : undefined)}
           onFocus={(e) => {
             setFocused(true);
@@ -110,7 +110,7 @@ export function Field({ icon, hint, label, secureTextEntry, style, maxLength, sh
         <View style={styles.hintRow}>
           <Text style={styles.hint}>{hint ?? ''}</Text>
           {showCount && maxLength ? (
-            <Text style={[styles.hint, length > maxLength * 0.9 && { color: t.colors.amberDeep }]}>
+            <Text style={[styles.hint, length > maxLength * 0.9 && { color: t.colors.accentDeep }]}>
               {length}/{maxLength}
             </Text>
           ) : null}
@@ -171,7 +171,7 @@ export function FormNotice({ message }: { message: string | null }) {
   if (!message) return null;
   return (
     <View style={styles.notice} accessibilityLiveRegion="polite">
-      <Icon name="mail-unread-outline" size={16} color={t.colors.amberDeep} />
+      <Icon name="mail-unread-outline" size={16} color={t.colors.accentDeep} />
       <Text style={styles.noticeText}>{message}</Text>
     </View>
   );
@@ -186,7 +186,7 @@ const useStyles = makeStyles((t) => ({
     width: 320,
     height: 320,
     borderRadius: 160,
-    backgroundColor: t.colors.amberSoft,
+    backgroundColor: t.colors.accentSoft,
     opacity: 0.55,
   },
   blobB: {
@@ -217,16 +217,16 @@ const useStyles = makeStyles((t) => ({
     marginBottom: 36,
   },
   wordmark: {
-    fontFamily: t.fonts.serifBold,
+    fontWeight: '700',
     fontSize: 20,
-    color: t.colors.amber,
+    color: t.colors.accent,
     letterSpacing: -0.3,
   },
   hero: {
     gap: 8,
   },
   title: {
-    fontFamily: t.fonts.serifBold,
+    fontWeight: '700',
     fontSize: 36,
     lineHeight: 42,
     color: t.colors.ink,
@@ -263,7 +263,7 @@ const useStyles = makeStyles((t) => ({
     minHeight: 54,
   },
   fieldFocused: {
-    borderColor: t.colors.amber,
+    borderColor: t.colors.accent,
   },
   fieldMultiline: {
     alignItems: 'flex-start',
@@ -332,7 +332,7 @@ const useStyles = makeStyles((t) => ({
     opacity: 0.6,
   },
   googleText: {
-    fontFamily: t.fonts.serif,
+    fontWeight: '600',
     fontSize: 16,
     color: t.colors.ink,
   },
@@ -354,13 +354,13 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 8,
-    backgroundColor: t.colors.amberTint,
+    backgroundColor: t.colors.accentTint,
     borderRadius: t.radius.s,
     padding: 12,
   },
   noticeText: {
     flex: 1,
-    color: t.colors.amberDeep,
+    color: t.colors.accentDeep,
     fontSize: 14,
     lineHeight: 19,
   },

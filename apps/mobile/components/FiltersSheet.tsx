@@ -200,8 +200,8 @@ function PickerRow({ icon, label, active, onPress, onClear }: { icon: React.Comp
   return (
     <View style={[styles.pickerRow, active && styles.pickerRowActive]}>
       <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.pickerMain, pressed && { opacity: 0.8 }]}>
-        <Icon name={icon} size={18} color={active ? t.colors.amber : t.colors.muted} />
-        <Text style={[styles.pickerLabel, active && { color: t.colors.ink, fontFamily: t.fonts.serif }]} numberOfLines={1}>
+        <Icon name={icon} size={18} color={active ? t.colors.accent : t.colors.muted} />
+        <Text style={[styles.pickerLabel, active && { color: t.colors.ink, fontWeight: '600' }]} numberOfLines={1}>
           {label}
         </Text>
         {onClear ? null : <Icon name="chevron-forward" size={18} color={t.colors.hairlineStrong} />}
@@ -228,7 +228,7 @@ function YearInput({ placeholder, value, onChange }: { placeholder: string; valu
       value={text}
       placeholder={placeholder}
       placeholderTextColor={t.colors.muted}
-      selectionColor={t.colors.amber}
+      selectionColor={t.colors.accent}
       keyboardType="number-pad"
       maxLength={4}
       accessibilityLabel={`${placeholder} year`}
@@ -282,7 +282,7 @@ function PickerSheet<T>({ visible, title, placeholder, onBack, onClose, queryKey
       flat
       headerRight={
         <Pressable onPress={onBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back to filters" style={styles.backLink}>
-          <Icon name="chevron-back" size={16} color={t.colors.amber} />
+          <Icon name="chevron-back" size={16} color={t.colors.accent} />
           <Text style={styles.reset}>Filters</Text>
         </Pressable>
       }
@@ -304,13 +304,13 @@ function PickerSheet<T>({ visible, title, placeholder, onBack, onClose, queryKey
             const r = render(item);
             const tint = r.family !== undefined ? t.tint(r.family) : null;
             return (
-              <Pressable onPress={() => onPick(item)} accessibilityRole="button" accessibilityLabel={r.label} accessibilityState={{ selected: r.selected }} style={({ pressed }) => [styles.pickRow, pressed && { backgroundColor: t.colors.amberTint }]}>
+              <Pressable onPress={() => onPick(item)} accessibilityRole="button" accessibilityLabel={r.label} accessibilityState={{ selected: r.selected }} style={({ pressed }) => [styles.pickRow, pressed && { backgroundColor: t.colors.accentTint }]}>
                 {tint ? <View style={[styles.dot, { backgroundColor: tint.fg }]} /> : null}
                 <View style={{ flex: 1 }}>
                   <Text style={styles.pickLabel}>{r.label}</Text>
                   {r.meta ? <Text style={styles.pickMeta}>{r.meta}</Text> : null}
                 </View>
-                {r.selected ? <Icon name="checkmark-circle" size={20} color={t.colors.amber} /> : null}
+                {r.selected ? <Icon name="checkmark-circle" size={20} color={t.colors.accent} /> : null}
               </Pressable>
             );
           }}
@@ -323,9 +323,9 @@ function PickerSheet<T>({ visible, title, placeholder, onBack, onClose, queryKey
 
 const useStyles = makeStyles((t) => ({
   reset: {
-    fontFamily: t.fonts.serif,
+    fontWeight: '600',
     fontSize: 15,
-    color: t.colors.amber,
+    color: t.colors.accent,
   },
   backLink: {
     flexDirection: 'row',
@@ -348,7 +348,7 @@ const useStyles = makeStyles((t) => ({
   },
   groupMeta: {
     fontSize: 12,
-    color: t.colors.amberDeep,
+    color: t.colors.accentDeep,
   },
   wrap: {
     flexDirection: 'row',
@@ -378,7 +378,7 @@ const useStyles = makeStyles((t) => ({
     justifyContent: 'center',
   },
   pickerRowActive: {
-    backgroundColor: t.colors.amberTint,
+    backgroundColor: t.colors.accentTint,
   },
   pickerLabel: {
     flex: 1,
@@ -420,7 +420,7 @@ const useStyles = makeStyles((t) => ({
   pickLabel: {
     fontSize: 16,
     color: t.colors.ink,
-    fontFamily: t.fonts.serif,
+    fontWeight: '600',
   },
   pickMeta: {
     fontSize: 12,

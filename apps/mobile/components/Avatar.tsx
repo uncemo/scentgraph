@@ -8,7 +8,7 @@ interface AvatarProps {
   username: string;
   uri?: string | null;
   size?: number;
-  /** Amber ring, for the signed-in user's own profile. */
+  /** Teal ring, for the signed-in user's own profile / pinned leaderboard row. */
   ring?: boolean;
 }
 
@@ -32,7 +32,7 @@ export function Avatar({ username, uri, size = 44, ring = false }: AvatarProps) 
     <View
       style={[
         styles.fallback,
-        { width: size, height: size, borderRadius: size / 2, backgroundColor: t.isDark ? alpha(tint, 0.3) : lighten(tint, 0.72) },
+        { width: size, height: size, borderRadius: size / 2, backgroundColor: t.isDark ? alpha(tint, 0.3) : lighten(tint, 0.78) },
       ]}
       accessibilityLabel={`${username}'s avatar`}
     >
@@ -40,7 +40,7 @@ export function Avatar({ username, uri, size = 44, ring = false }: AvatarProps) 
     </View>
   );
   if (!ring) return inner;
-  return <View style={[styles.ring, { padding: 3, borderRadius: size / 2 + 5 }]}>{inner}</View>;
+  return <View style={[styles.ring, { padding: 2, borderRadius: size / 2 + 4 }]}>{inner}</View>;
 }
 
 const useStyles = makeStyles((t) => ({
@@ -49,10 +49,10 @@ const useStyles = makeStyles((t) => ({
     justifyContent: 'center',
   },
   initial: {
-    fontFamily: t.fonts.serifBold,
+    fontWeight: '700',
   },
   ring: {
     borderWidth: 2,
-    borderColor: t.colors.amber,
+    borderColor: t.colors.accent,
   },
 }));

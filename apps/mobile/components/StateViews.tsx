@@ -1,35 +1,28 @@
-// Shared loading / empty / error views so every screen handles all three states.
+// Shared loading / empty / error views and skeletons so every screen handles all three states.
+// EmptyView is the v2 name for EmptyState; ErrorView, ListSkeleton, FeedSkeleton, DetailSkeleton,
+// ProfileSkeleton, SkeletonBlock, ListFooterLoading, LoadingView live here.
 import { ReactNode, useEffect, useRef } from 'react';
-import { ActivityIndicator, Animated, StyleProp, View, ViewStyle, Text } from 'react-native';
+import { ActivityIndicator, Animated, StyleProp, View, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, useTheme } from '@/lib/theme';
-import { Icon, IconName } from '@/components/Icon';
-import { Button } from '@/components/Button';
+import type { IconName } from '@/components/Icon';
+import { EmptyState } from '@/components/EmptyState';
+import { PillButton } from '@/components/PillButton';
 import { errorMessage } from '@/lib/api';
-import { PERFUME_ROW_HEIGHT } from '@/components/PerfumeRow';
+import { LIST_ROW_HEIGHT } from '@/components/ListRow';
+import { USER_ROW_HEIGHT } from '@/components/UserRow';
 
 export function LoadingView() {
   const t = useTheme();
   const styles = useStyles();
   return (
     <View style={styles.container} accessibilityLabel="Loading">
-      <ActivityIndicator color={t.colors.amber} />
+      <ActivityIndicator color={t.colors.accent} />
     </View>
   );
 }
 
-function IconCircle({ name, tone = 'amber' }: { name: IconName; tone?: 'amber' | 'danger' }) {
-  const t = useTheme();
-  const styles = useStyles();
-  const bg = tone === 'danger' ? t.colors.dangerTint : t.colors.amberTint;
-  const fg = tone === 'danger' ? t.colors.danger : t.colors.amber;
-  return (
-    <View style={[styles.iconCircle, { backgroundColor: bg }]}>
-      <Icon name={name} size={28} color={fg} />
-    </View>
-  );
-}
-
+/** v2 name; same as EmptyState with `hint` → `body`. */
 export function EmptyView({
   title,
   hint,
@@ -44,35 +37,20 @@ export function EmptyView({
   /** Less vertical padding, for inline use inside scroll views. */
   compact?: boolean;
 }) {
-  const styles = useStyles();
-  return (
-    <View style={[styles.container, compact && styles.compact]}>
-      <IconCircle name={icon} />
-      <Text style={styles.title} accessibilityRole="header">
-        {title}
-      </Text>
-      {hint ? <Text style={styles.hint}>{hint}</Text> : null}
-      {action ? <View style={styles.action}>{action}</View> : null}
-    </View>
-  );
+  return <EmptyState title={title} body={hint} icon={icon} action={action} compact={compact} />;
 }
 
 export function ErrorView({ message, error, onRetry, compact }: { message?: string; error?: unknown; onRetry?: () => void; compact?: boolean }) {
-  const styles = useStyles();
   const text = message ?? (error !== undefined ? errorMessage(error) : undefined);
   return (
-    <View style={[styles.container, compact && styles.compact]}>
-      <IconCircle name="cloud-offline-outline" tone="danger" />
-      <Text style={styles.title} accessibilityRole="header">
-        Something went wrong
-      </Text>
-      {text ? <Text style={styles.hint}>{text}</Text> : null}
-      {onRetry ? (
-        <View style={styles.action}>
-          <Button label="Try again" variant="secondary" size="md" icon="refresh" onPress={onRetry} />
-        </View>
-      ) : null}
-    </View>
+    <EmptyState
+      icon="cloud-offline-outline"
+      tone="danger"
+      title="Something went wrong"
+      body={text}
+      compact={compact}
+      action={onRetry ? <PillButton label="Try again" variant="outlined" icon="refresh" onPress={onRetry} /> : undefined}
+    />
   );
 }
 
@@ -83,7 +61,7 @@ export function ListFooterLoading({ visible }: { visible: boolean }) {
   if (!visible) return null;
   return (
     <View style={styles.footer}>
-      <ActivityIndicator color={t.colors.amber} />
+      <ActivityIndicator color={t.colors.accent} />
     </View>
   );
 }
@@ -105,18 +83,38 @@ export function SkeletonBlock({
   return <Animated.View style={[{ width, height, borderRadius: r, backgroundColor: t.colors.skeleton, opacity: pulse }, style]} />;
 }
 
-/** Skeleton that mirrors PerfumeRow so lists don't jump when data lands. */
-export function ListSkeleton({ rows = 8, withRank = false }: { rows?: number; withRank?: boolean }) {
+/** Skeleton that mirrors ListRow so lists don't jump when data lands. */
+export function ListSkeleton({ rows = 8, withRank = false, withRing = true }: { rows?: number; withRank?: boolean; withRing?: boolean }) {
   const styles = useStyles();
   return (
     <View accessibilityLabel="Loading list">
       {Array.from({ length: rows }, (_, i) => (
         <View key={i} style={styles.skeletonRow}>
-          {withRank ? <SkeletonBlock width={28} height={28} radius={14} /> : null}
-          <SkeletonBlock width={44} height={56} radius={10} />
+          {withRank ? <SkeletonBlock width={22} height={16} radius={4} /> : null}
+          <SkeletonBlock width={52} height={64} radius={12} />
           <View style={styles.skeletonInfo}>
             <SkeletonBlock width={`${55 + ((i * 17) % 30)}%`} height={16} />
             <SkeletonBlock width={`${30 + ((i * 11) % 20)}%`} height={12} style={{ marginTop: 8 }} />
+            <SkeletonBlock width={`${40 + ((i * 7) % 20)}%`} height={12} style={{ marginTop: 6 }} />
+          </View>
+          {withRing ? <SkeletonBlock width={40} height={40} radius={20} /> : null}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Skeleton that mirrors UserRow. */
+export function UserListSkeleton({ rows = 8 }: { rows?: number }) {
+  const styles = useStyles();
+  return (
+    <View accessibilityLabel="Loading people">
+      {Array.from({ length: rows }, (_, i) => (
+        <View key={i} style={styles.skeletonUserRow}>
+          <SkeletonBlock width={40} height={40} radius={20} />
+          <View style={styles.skeletonInfo}>
+            <SkeletonBlock width={`${40 + ((i * 17) % 30)}%`} height={15} />
+            <SkeletonBlock width={`${25 + ((i * 11) % 20)}%`} height={12} style={{ marginTop: 7 }} />
           </View>
         </View>
       ))}
@@ -124,11 +122,11 @@ export function ListSkeleton({ rows = 8, withRank = false }: { rows?: number; wi
   );
 }
 
-/** Skeleton for the Feed's card layout. */
-export function FeedSkeleton({ cards = 5 }: { cards?: number }) {
+/** Skeleton for the Feed's card layout (head, two image tiles, a line). */
+export function FeedSkeleton({ cards = 4 }: { cards?: number }) {
   const styles = useStyles();
   return (
-    <View style={styles.feedSkeleton} accessibilityLabel="Loading feed">
+    <View accessibilityLabel="Loading feed">
       {Array.from({ length: cards }, (_, i) => (
         <View key={i} style={styles.skeletonCard}>
           <View style={styles.skeletonCardHead}>
@@ -137,29 +135,41 @@ export function FeedSkeleton({ cards = 5 }: { cards?: number }) {
               <SkeletonBlock width={`${50 + ((i * 13) % 25)}%`} height={15} />
               <SkeletonBlock width="35%" height={12} style={{ marginTop: 8 }} />
             </View>
+            <SkeletonBlock width={40} height={40} radius={20} />
           </View>
-          <SkeletonBlock width="100%" height={64} radius={14} style={{ marginTop: 12 }} />
+          <View style={styles.skeletonImages}>
+            <SkeletonBlock width="49%" height={150} radius={12} />
+            <SkeletonBlock width="49%" height={150} radius={12} />
+          </View>
+          <SkeletonBlock width="60%" height={12} />
         </View>
       ))}
     </View>
   );
 }
 
-/** Skeleton for the perfume detail page: hero, chips, cards. */
+/** Skeleton for the perfume detail page: image, title, three rings, chips. */
 export function DetailSkeleton() {
   const styles = useStyles();
   return (
     <View style={styles.detailSkeleton} accessibilityLabel="Loading perfume">
-      <SkeletonBlock width={150} height={190} radius={20} style={{ alignSelf: 'center' }} />
-      <SkeletonBlock width="70%" height={28} style={{ alignSelf: 'center', marginTop: 24 }} />
-      <SkeletonBlock width="40%" height={16} style={{ alignSelf: 'center', marginTop: 10 }} />
+      <SkeletonBlock width={180} height={180} radius={16} style={{ alignSelf: 'center' }} />
+      <SkeletonBlock width="70%" height={24} style={{ alignSelf: 'center', marginTop: 20 }} />
+      <SkeletonBlock width="40%" height={14} style={{ alignSelf: 'center', marginTop: 10 }} />
+      <View style={styles.skeletonRings}>
+        <SkeletonBlock width={56} height={56} radius={28} />
+        <SkeletonBlock width={56} height={56} radius={28} />
+        <SkeletonBlock width={56} height={56} radius={28} />
+      </View>
+      <View style={styles.skeletonChips}>
+        <SkeletonBlock width={120} height={40} radius={20} />
+        <SkeletonBlock width={120} height={40} radius={20} />
+      </View>
       <View style={styles.skeletonChips}>
         <SkeletonBlock width={64} height={26} radius={13} />
         <SkeletonBlock width={56} height={26} radius={13} />
         <SkeletonBlock width={72} height={26} radius={13} />
       </View>
-      <SkeletonBlock width="100%" height={96} radius={20} style={{ marginTop: 28 }} />
-      <SkeletonBlock width="100%" height={140} radius={20} style={{ marginTop: 16 }} />
     </View>
   );
 }
@@ -170,12 +180,18 @@ export function ProfileSkeleton() {
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.detailSkeleton, styles.fill, { paddingTop: insets.top + 12 }]} accessibilityLabel="Loading profile">
-      <SkeletonBlock width={92} height={92} radius={46} style={{ alignSelf: 'center', marginTop: 24 }} />
-      <SkeletonBlock width="50%" height={24} style={{ alignSelf: 'center', marginTop: 16 }} />
+      <SkeletonBlock width={88} height={88} radius={44} style={{ alignSelf: 'center', marginTop: 24 }} />
+      <SkeletonBlock width="50%" height={22} style={{ alignSelf: 'center', marginTop: 16 }} />
       <SkeletonBlock width="30%" height={14} style={{ alignSelf: 'center', marginTop: 8 }} />
-      <SkeletonBlock width="100%" height={72} radius={20} style={{ marginTop: 24 }} />
-      <SkeletonBlock width="100%" height={120} radius={20} style={{ marginTop: 16 }} />
-      <ListSkeleton rows={4} withRank />
+      <SkeletonBlock width="100%" height={64} radius={0} style={{ marginTop: 24 }} />
+      <View style={[styles.skeletonChips, { justifyContent: 'flex-start' }]}>
+        <SkeletonBlock width={72} height={26} radius={13} />
+        <SkeletonBlock width={88} height={26} radius={13} />
+        <SkeletonBlock width={60} height={26} radius={13} />
+      </View>
+      <View style={{ marginHorizontal: -16, marginTop: 16 }}>
+        <ListSkeleton rows={4} withRank />
+      </View>
     </View>
   );
 }
@@ -201,70 +217,47 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 32,
-    paddingBottom: 64,
-    gap: 8,
-  },
-  compact: {
-    flex: 0,
-    paddingVertical: 32,
-    paddingBottom: 32,
-  },
-  iconCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 8,
-  },
-  title: {
-    ...t.type.h3,
-    fontSize: 20,
-    color: t.colors.ink,
-    textAlign: 'center',
-  },
-  hint: {
-    ...t.type.bodySm,
-    color: t.colors.muted,
-    textAlign: 'center',
-    maxWidth: 300,
-  },
-  action: {
-    marginTop: 12,
-    flexDirection: 'row',
-    gap: 8,
-    flexWrap: 'wrap',
-    justifyContent: 'center',
   },
   footer: {
     paddingVertical: 20,
     alignItems: 'center',
   },
   skeletonRow: {
-    height: PERFUME_ROW_HEIGHT,
+    height: LIST_ROW_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: 12,
     paddingHorizontal: t.spacing.gutter,
+    borderBottomWidth: 1,
+    borderBottomColor: t.colors.hairline,
+  },
+  skeletonUserRow: {
+    height: USER_ROW_HEIGHT,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: t.spacing.gutter,
+    borderBottomWidth: 1,
+    borderBottomColor: t.colors.hairline,
   },
   skeletonInfo: {
     flex: 1,
   },
-  feedSkeleton: {
-    paddingHorizontal: 16,
-    gap: 12,
-  },
   skeletonCard: {
-    backgroundColor: t.colors.card,
-    borderWidth: 1,
-    borderColor: t.colors.hairline,
-    borderRadius: t.radius.l,
-    padding: 14,
+    paddingHorizontal: t.spacing.gutter,
+    paddingVertical: 14,
+    gap: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: t.colors.hairline,
   },
   skeletonCardHead: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+  },
+  skeletonImages: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
   },
   detailSkeleton: {
     paddingHorizontal: t.spacing.gutter,
@@ -274,10 +267,16 @@ const useStyles = makeStyles((t) => ({
     flex: 1,
     backgroundColor: t.colors.paper,
   },
+  skeletonRings: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 32,
+    marginTop: 20,
+  },
   skeletonChips: {
     flexDirection: 'row',
     justifyContent: 'center',
     gap: 8,
-    marginTop: 14,
+    marginTop: 16,
   },
 }));

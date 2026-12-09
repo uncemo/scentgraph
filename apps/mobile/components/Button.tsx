@@ -1,3 +1,5 @@
+// v2 Button, restyled to Beli pills. New code should use PillButton; this stays for existing screens.
+// primary = teal fill, secondary = outlined teal, ghost = grey text, danger = red outline, ink = dark fill.
 import { ActivityIndicator, Pressable, StyleProp, Text, View, ViewStyle } from 'react-native';
 import { makeStyles, useTheme } from '@/lib/theme';
 import { Icon, IconName } from '@/components/Icon';
@@ -18,9 +20,9 @@ interface ButtonProps {
 }
 
 const sizes: Record<Size, { height: number; font: number; icon: number; paddingH: number }> = {
-  lg: { height: 54, font: 17, icon: 20, paddingH: 22 },
-  md: { height: 44, font: 15, icon: 18, paddingH: 18 },
-  sm: { height: 36, font: 14, icon: 16, paddingH: 14 },
+  lg: { height: 50, font: 16, icon: 19, paddingH: 22 },
+  md: { height: 40, font: 15, icon: 17, paddingH: 18 },
+  sm: { height: 32, font: 13, icon: 15, paddingH: 12 },
 };
 
 export function Button({ label, onPress, variant = 'primary', size = 'lg', icon, loading, disabled, style, accessibilityLabel }: ButtonProps) {
@@ -30,14 +32,14 @@ export function Button({ label, onPress, variant = 'primary', size = 'lg', icon,
   const inactive = disabled || loading;
   const fg =
     variant === 'primary'
-      ? t.colors.onAmber
+      ? t.colors.onAccent
       : variant === 'ink'
         ? t.colors.onInk
         : variant === 'danger'
           ? t.colors.danger
           : variant === 'ghost'
             ? t.colors.muted
-            : t.colors.amber;
+            : t.colors.accent;
   return (
     <Pressable
       onPress={onPress}
@@ -52,7 +54,7 @@ export function Button({ label, onPress, variant = 'primary', size = 'lg', icon,
         variant === 'ink' && styles.ink,
         variant === 'secondary' && styles.secondary,
         variant === 'danger' && styles.dangerBtn,
-        pressed && styles.pressed,
+        pressed && (variant === 'primary' ? styles.primaryPressed : styles.pressed),
         inactive && styles.inactive,
         style,
       ]}
@@ -83,7 +85,7 @@ export function IconButton({
   icon: IconName;
   onPress?: () => void;
   size?: number;
-  tone?: 'paper' | 'card' | 'ink' | 'amber' | 'glass';
+  tone?: 'paper' | 'card' | 'ink' | 'amber' | 'accent' | 'glass' | 'plain';
   accessibilityLabel: string;
   disabled?: boolean;
 }) {
@@ -92,14 +94,16 @@ export function IconButton({
   const bg =
     tone === 'ink'
       ? t.colors.ink
-      : tone === 'amber'
-        ? t.colors.amber
+      : tone === 'amber' || tone === 'accent'
+        ? t.colors.accent
         : tone === 'card'
           ? t.colors.card
           : tone === 'glass'
             ? t.colors.scrim
-            : t.colors.paperDeep;
-  const fg = tone === 'ink' ? t.colors.onInk : tone === 'amber' ? t.colors.onAmber : tone === 'glass' ? '#FFFFFF' : t.colors.ink;
+            : tone === 'plain'
+              ? 'transparent'
+              : t.colors.paperDeep;
+  const fg = tone === 'ink' ? t.colors.onInk : tone === 'amber' || tone === 'accent' ? t.colors.onAccent : tone === 'glass' ? '#FFFFFF' : t.colors.ink;
   const slop = Math.max(0, (t.touch.min - size) / 2);
   return (
     <Pressable
@@ -116,44 +120,49 @@ export function IconButton({
         disabled && styles.inactive,
       ]}
     >
-      <Icon name={icon} size={Math.round(size * 0.5)} color={fg} />
+      <Icon name={icon} size={Math.round(size * 0.55)} color={fg} />
     </Pressable>
   );
 }
 
 const useStyles = makeStyles((t) => ({
   base: {
-    borderRadius: t.radius.m,
+    borderRadius: t.radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 7,
   },
   primary: {
-    backgroundColor: t.colors.amber,
+    backgroundColor: t.colors.accent,
+  },
+  primaryPressed: {
+    backgroundColor: t.colors.accentDeep,
   },
   ink: {
     backgroundColor: t.colors.ink,
   },
   secondary: {
-    borderWidth: 1.5,
-    borderColor: t.colors.amber,
+    borderWidth: 1,
+    borderColor: t.colors.accent,
     backgroundColor: 'transparent',
   },
   dangerBtn: {
-    backgroundColor: t.colors.dangerTint,
+    borderWidth: 1,
+    borderColor: t.colors.danger,
+    backgroundColor: 'transparent',
   },
   pressed: {
-    opacity: 0.75,
+    opacity: 0.7,
   },
   inactive: {
     opacity: 0.5,
   },
   label: {
-    fontFamily: t.fonts.serif,
+    fontWeight: '600',
   },
   iconButton: {
     alignItems: 'center',

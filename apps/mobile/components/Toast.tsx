@@ -90,8 +90,8 @@ function ToastView({ toast, onDismiss }: { toast: ToastState; onDismiss: () => v
       accessibilityRole="alert"
     >
       <View style={[styles.toast, toast.kind === 'error' && styles.toastError, toast.kind === 'success' && styles.toastSuccess]}>
-        {icon ? <Icon name={icon} size={18} color={t.colors.onInk} /> : null}
-        <Text style={styles.message} numberOfLines={3}>
+        {icon ? <Icon name={icon} size={18} color={toast.kind === 'success' ? t.colors.onAccent : t.colors.onInk} /> : null}
+        <Text style={[styles.message, toast.kind === 'success' && { color: t.colors.onAccent }]} numberOfLines={3}>
           {toast.message}
         </Text>
         {toast.action ? (
@@ -103,11 +103,11 @@ function ToastView({ toast, onDismiss }: { toast: ToastState; onDismiss: () => v
               toast.action?.onPress();
             }}
           >
-            <Text style={styles.action}>{toast.action.label}</Text>
+            <Text style={[styles.action, toast.kind === 'success' && { color: t.colors.onAccent }]}>{toast.action.label}</Text>
           </Pressable>
         ) : (
           <Pressable hitSlop={12} onPress={hide} accessibilityRole="button" accessibilityLabel="Dismiss">
-            <Icon name="close" size={16} color={t.colors.onInk} />
+            <Icon name="close" size={16} color={toast.kind === 'success' ? t.colors.onAccent : t.colors.onInk} />
           </Pressable>
         )}
       </View>
@@ -128,7 +128,7 @@ const useStyles = makeStyles((t) => ({
     gap: 12,
     maxWidth: 480,
     backgroundColor: t.colors.ink,
-    borderRadius: 14,
+    borderRadius: t.radius.m,
     paddingVertical: 12,
     paddingHorizontal: 16,
     ...t.shadow.float,
@@ -137,7 +137,7 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.danger,
   },
   toastSuccess: {
-    backgroundColor: t.isDark ? t.colors.amber : t.colors.amberDeep,
+    backgroundColor: t.colors.accent,
   },
   message: {
     flex: 1,
@@ -146,7 +146,7 @@ const useStyles = makeStyles((t) => ({
     lineHeight: 19,
   },
   action: {
-    fontFamily: t.fonts.serif,
+    fontWeight: '600',
     color: t.colors.onInk,
     fontSize: 14,
     textDecorationLine: 'underline',

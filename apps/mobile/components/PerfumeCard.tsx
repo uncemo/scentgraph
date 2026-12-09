@@ -73,15 +73,15 @@ const useStyles = makeStyles((t) => ({
     position: 'absolute',
     left: 8,
     top: 8,
-    backgroundColor: t.colors.ink,
+    backgroundColor: t.colors.accent,
     borderRadius: t.radius.pill,
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
   rankText: {
-    fontFamily: t.fonts.serifBold,
+    fontWeight: '700',
     fontSize: 12,
-    color: t.colors.onInk,
+    color: t.colors.onAccent,
   },
   house: {
     fontSize: 12,
@@ -91,7 +91,7 @@ const useStyles = makeStyles((t) => ({
     letterSpacing: 0.6,
   },
   name: {
-    fontFamily: t.fonts.serif,
+    fontWeight: '600',
     fontSize: 15,
     lineHeight: 19,
     color: t.colors.ink,

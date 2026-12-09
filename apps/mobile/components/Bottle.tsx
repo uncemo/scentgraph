@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { View } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg';
-import { darken, fonts, houseColor, lighten } from '@/constants/theme';
+import { darken, houseColor, lighten } from '@/constants/theme';
 import { useTheme } from '@/lib/theme';
 
 interface BottleProps {
@@ -69,7 +69,6 @@ export function Bottle({ houseName, size = 56, tint, plain = false }: BottleProp
               x="50"
               y="90"
               fontSize={label.length > 1 ? 17 : 20}
-              fontFamily={fonts.serifBold}
               fontWeight="700"
               fill={t.colors.ink}
               textAnchor="middle"
