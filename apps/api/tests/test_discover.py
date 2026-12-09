@@ -28,21 +28,21 @@ async def test_discover_sections(client, catalogue, db_session):
     body = resp.json()
     assert set(body) == {"trending", "top_rated", "new_releases", "accords"}
 
-    trending = [x["name"] for x in body["trending"]]
-    assert trending[:2] == ["Perfume 4", "Perfume 3"]
-    assert len(trending) == 7  # padded from top_rated, no duplicates
-    assert len(set(trending)) == 7
-
-    # Only Nuit Rouge clears the vote threshold, so the list falls back to all rated perfumes
+    # Nothing clears 5000 or 1000 votes, so top rated falls back to every rated perfume;
+    # with the catalogue-mean prior and a 25k weight the most-voted perfume leads.
     top_rated = [x["name"] for x in body["top_rated"]]
-    assert top_rated[0] == "Nuit Rouge"
-    assert len(top_rated) == 7
+    assert top_rated[0] == "Nuit Rouge" and len(top_rated) == 7
+
+    # Trending: recent rankings (Perfume 4 twice, Perfume 3 once). The padding (all-time
+    # rankings, then popular) skips everything already in the top-rated row — which here is
+    # all 7 perfumes, so nothing is padded in.
+    assert [x["name"] for x in body["trending"]] == ["Perfume 4", "Perfume 3"]
 
     assert [x["year"] for x in body["new_releases"]][:3] == [2024, 2023, 2022]
 
-    accords = {s["accord"]: [x["name"] for x in s["perfumes"]] for s in body["accords"]}
-    assert list(accords)[:2] == ["woody", "citrus"]  # most frequent first
-    assert accords["woody"] == ["Perfume 0", "Perfume 1", "Perfume 4", "Été Sauvage"]  # popular order
+    accords = [s["accord"] for s in body["accords"]]
+    assert accords[:2] == ["woody", "citrus"]  # most frequent first
+    assert len(accords) == len(set(accords))
 
 
 async def test_discover_is_cached(client, catalogue, db_session):
@@ -54,3 +54,27 @@ async def test_discover_is_cached(client, catalogue, db_session):
     discover.reset_cache()
     fresh = (await client.get("/v1/discover")).json()
     assert fresh["trending"][0]["name"] == "Été Sauvage"
+
+
+async def test_discover_accord_rows_are_distinct_and_dominant_first(client, catalogue, db_session):
+    from app.models import House, Perfume
+
+    # A big catalogue slice: 30 perfumes all carrying woody+citrus, so rows would otherwise repeat
+    house = House(name="Bulk", slug="bulk")
+    db_session.add(house)
+    await db_session.flush()
+    for i in range(30):
+        accords = ["citrus", "woody", "amber"] if i % 2 else ["amber", "sweet", "powdery", "woody", "citrus"]
+        db_session.add(Perfume(house_id=house.id, name=f"Bulk {i:02d}", accords=accords,
+                               rating=4.0, rating_count=1000 + i, search_name=f"bulk bulk {i:02d}"))
+    await db_session.commit()
+
+    body = (await client.get("/v1/discover")).json()
+    rows = {s["accord"]: [p["name"] for p in s["perfumes"]] for s in body["accords"]}
+    shown = [p["id"] for key in ("trending", "top_rated", "new_releases") for p in body[key]]
+    shown += [p["id"] for s in body["accords"] for p in s["perfumes"]]
+    assert len(shown) == len(set(shown))  # no perfume appears twice anywhere on the page
+    assert len(rows["woody"]) == 10
+    # within the woody row, perfumes with woody in their first 3 accords come first
+    woody_dominant = [n for n in rows["woody"] if int(n.split()[1]) % 2 == 1] if rows["woody"] else []
+    assert rows["woody"][: len(woody_dominant)] == woody_dominant

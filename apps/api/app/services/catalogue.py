@@ -104,8 +104,12 @@ def apply_filters(db: AsyncSession, stmt: Select, f: PerfumeFilters) -> tuple[Se
     return stmt, relevance
 
 
-def apply_sort(stmt: Select, sort: Sort | None, relevance: list) -> Select:
-    """relevance when there is a query (default), else popular; newest / name on request."""
+def apply_sort(stmt: Select, sort: Sort | None, relevance: list, lead: list | None = None) -> Select:
+    """relevance when there is a query (default), else popular; newest / name on request.
+
+    `lead` terms (e.g. "accord is dominant") go first for the popular sort, so filtering by an
+    accord surfaces perfumes defined by it rather than the same global bestsellers every time.
+    """
     if sort is None:
         sort = "relevance" if relevance else "popular"
     if sort == "relevance" and relevance:
@@ -114,7 +118,7 @@ def apply_sort(stmt: Select, sort: Sort | None, relevance: list) -> Select:
         return stmt.order_by(Perfume.year.desc().nulls_last(), *popular_order())
     if sort == "name":
         return stmt.order_by(Perfume.name, Perfume.id)
-    return stmt.order_by(*popular_order())
+    return stmt.order_by(*(lead or []), *popular_order())
 
 
 async def list_perfumes(db: AsyncSession, f: PerfumeFilters, paging: Paging) -> PerfumePage:
@@ -127,7 +131,8 @@ async def list_perfumes(db: AsyncSession, f: PerfumeFilters, paging: Paging) -> 
     else:
         stmt, relevance = apply_filters(db, select(Perfume, func.count().over().label("total")), f)
         total = None
-    stmt = apply_sort(stmt, f.sort, relevance).limit(paging.limit).offset(paging.offset)
+    lead = [dialect.accord_is_dominant(db, f.accord).desc()] if f.accord else []
+    stmt = apply_sort(stmt, f.sort, relevance, lead).limit(paging.limit).offset(paging.offset)
     rows = (await db.execute(stmt)).all()
     items = [row[0] for row in rows]
     if total is None:

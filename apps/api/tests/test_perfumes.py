@@ -54,6 +54,30 @@ async def test_filters(client, catalogue):
     assert resp.status_code == 422
 
 
+async def test_accord_filter_is_exact_and_dominant_first(client, catalogue, db_session):
+    from app.models import Perfume
+
+    house = catalogue["house"]
+    # 'amber' buried at position 4 on a bestseller; 'amberwood' must not match 'amber'
+    db_session.add_all(
+        [
+            Perfume(house_id=house.id, name="Bestseller", accords=["woody", "citrus", "fresh", "amber"],
+                    rating=4.0, rating_count=99999, search_name="test house bestseller"),
+            Perfume(house_id=house.id, name="Amberwood Only", accords=["amberwood"],
+                    rating=4.0, rating_count=99998, search_name="test house amberwood only"),
+        ]
+    )
+    await db_session.commit()
+
+    resp = await client.get("/v1/perfumes", params={"accord": "amber"})
+    page = resp.json()
+    names = [p["name"] for p in page["items"]]
+    assert "Amberwood Only" not in names and page["total"] == 3
+    # dominant (amber in first 3) first, popular within each group: Nuit Rouge (800) > Perfume 0 (500)
+    assert names == ["Nuit Rouge", "Perfume 0", "Bestseller"]
+    assert (await client.get("/v1/perfumes", params={"accord": "AMBER "})).json()["total"] == 3
+
+
 async def test_sorts_and_paging(client, catalogue):
     # popular (default without q): rating_count desc
     resp = await client.get("/v1/perfumes", params={"house": "test-house"})

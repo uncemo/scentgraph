@@ -13,7 +13,7 @@ from collections.abc import Sequence
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, Select, String, any_, cast, func, literal, select, text
+from sqlalchemy import ColumnElement, Select, String, any_, cast, func, literal, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import House, Perfume, PerfumeNote
@@ -67,6 +67,18 @@ def has_accord(db: AsyncSession, accord: str) -> ColumnElement[bool]:
         return literal(accord) == any_(Perfume.accords)
     # SQLite stores the list as JSON text: look for the quoted element.
     return cast(Perfume.accords, String).like(f'%"{_like_escape(accord)}"%', escape="\\")
+
+
+DOMINANT_ACCORDS = 3  # accords are ordered by strength; the first three define the scent
+
+
+def accord_is_dominant(db: AsyncSession, accord: str) -> ColumnElement[bool]:
+    """True when `accord` is among the perfume's first DOMINANT_ACCORDS accords."""
+    accord = accord.strip().lower()
+    if is_postgres(db):
+        # array_position is NULL when absent; coalesce so DESC ordering puts those last.
+        return func.coalesce(func.array_position(Perfume.accords, accord) <= DOMINANT_ACCORDS, False)
+    return or_(*(func.json_extract(Perfume.accords, f"$[{i}]") == accord for i in range(DOMINANT_ACCORDS)))
 
 
 async def accord_counts(db: AsyncSession, perfume_ids: Select, limit: int) -> list[tuple[str, int]]:
