@@ -51,6 +51,7 @@
 - [x] 35. Local Postgres dev workflow (local_db.sh, dev_token.py)
 - [x] 36. EAS simulator development build — built, installed and launched on iPhone 17 Pro 2026-12-09 (`eas build:run -p ios --latest`); needs a tap to confirm 'Open in ScentGraph' and then loads from Metro
 - [x] 37. Catalogue licensing: reduced to facts only 2026-12-09 (descriptions + image URLs removed everywhere; build script opt-in flag; in-app data notice + report link)
+- [x] 47. Repo public — archive branch rewritten + force-pushed, all branches scanned clean, visibility flipped 2026-12-10
 - [x] 24b. Railway deploy — variables set + `railway up` 2026-12-09; `/health` production OK on api-production-f2bb0.up.railway.app
 
 

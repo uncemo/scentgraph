@@ -29,6 +29,16 @@ the code and git history don't already say.
 - Finding: Expo Go 57.0.9 does not bundle `expo-apple-authentication` (isAvailableAsync false), so the button only exists in development builds. Built EAS development build `f8e28a93` from 7b9ccd1, installed it on the simulator (`eas build:run --id`), confirmed the module is in `ScentGraph.debug.dylib` (38 symbol hits). The dev client carries the owner's signed-in session, so the Apple sheet itself was not tapped.
 - No signing identity on this Mac → the App ID capability for device builds is the owner's step.
 
+## 2026-12-10 — lead (repo made public)
+
+- Request: "so make it public and push". Fetched the remote: `archive/v1-2026-09-09` on GitHub still
+  had the pre-rewrite history (3 hits for the Supabase ref / e2e emails); the local branch was already
+  rewritten, so it was force-pushed with `--force-with-lease` (7936288 → 81dab59). Re-scanned all four
+  remote branches (main, polish, mobile-polish, archive): 0 hits. Tracked tree: only `.env.example`.
+- `gh repo edit uncemo/scentgraph --visibility public --accept-visibility-change-consequences` returned
+  an HTTP 500 from GitHub but took effect: `gh repo view` says PUBLIC, anonymous GETs of the repo and raw
+  README return 200. CI green at 6351306.
+
 ## 2026-12-09 (evening) — lead (v3 Beli-style rebuild)
 
 - Request: "find an online ui/ux template and use it, make it like Beli, finish everything".
